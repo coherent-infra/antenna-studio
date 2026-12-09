@@ -80,6 +80,10 @@ packages = ["src/antenna_studio"]
 # allow-list: only these paths are published in the source distribution
 only-include = ["src", "tests", "docs", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
 
+[tool.uv]
+# The two AEDT extras pin incompatible PyAEDT versions on purpose: install one or the other.
+conflicts = [[{ extra = "aedt" }, { extra = "aedt-2022r1" }]]
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"
