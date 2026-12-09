@@ -1,0 +1,252 @@
+"""Solver-neutral description of an antenna model.
+
+An antenna turns its synthesis result into a :class:`Model`: named variables, solids and sheets
+whose coordinates are expressions over those variables, ports, and a solve plan. A solver
+backend (HFSS today) draws the model; tuners change variables by name and re-solve. Because a
+model is plain data it can be validated, previewed and unit-tested without any solver.
+
+Lengths are in millimetres, frequencies in GHz.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
+from typing import Literal
+
+from antenna_studio.core import expr as ex
+from antenna_studio.core.errors import DesignInputError
+
+Expr = ex.Expr
+Point = tuple[Expr, Expr, Expr]
+Axis = Literal["X", "Y", "Z"]
+Plane = Literal["XY", "YZ", "XZ"]
+SweepType = Literal["Fast", "Interpolating", "Discrete"]
+
+PEC = "pec"
+VACUUM = "vacuum"
+BUILTIN_MATERIALS = frozenset({PEC, VACUUM})
+
+
+@dataclass(frozen=True)
+class Variable:
+    name: str
+    value: float
+    unit: str = "mm"  # "" for dimensionless
+    description: str = ""
+
+
+@dataclass(frozen=True)
+class Material:
+    """A lossy dielectric. ``pec`` and ``vacuum`` are built in and need no entry."""
+
+    name: str
+    er: float
+    tand: float = 0.0
+
+
+# ------------------------------------------------------------------ shapes
+@dataclass(frozen=True)
+class Box:
+    name: str
+    origin: Point
+    size: Point
+    material: str
+
+
+@dataclass(frozen=True)
+class Cylinder:
+    name: str
+    axis: Axis
+    origin: Point  # centre of the base
+    radius: Expr
+    height: Expr  # signed: negative grows along -axis
+    material: str
+
+
+@dataclass(frozen=True)
+class Polygon:
+    """A closed, flat, covered sheet through ``points``. ``conductor`` makes it a perfect electric sheet."""
+
+    name: str
+    points: tuple[Point, ...]
+    conductor: bool = True
+
+
+@dataclass(frozen=True)
+class Rectangle:
+    """An axis-aligned sheet: ``origin`` is a corner, ``size`` the two extents in the plane's axes."""
+
+    name: str
+    plane: Plane
+    origin: Point
+    size: tuple[Expr, Expr]
+    conductor: bool = True
+
+
+Shape = Box | Cylinder | Polygon | Rectangle
+
+
+@dataclass(frozen=True)
+class LumpedPort:
+    """A lumped port on sheet ``sheet``; the E-field integration line runs ``start`` -> ``end``."""
+
+    name: str
+    sheet: str
+    start: Point
+    end: Point
+    impedance_ohm: float = 50.0
+
+
+@dataclass(frozen=True)
+class SolvePlan:
+    """Adaptive mesh frequency, frequency sweep and open-region size."""
+
+    f_adapt_ghz: float
+    sweep_start_ghz: float
+    sweep_stop_ghz: float
+    sweep_points: int
+    sweep_type: SweepType = "Fast"
+    max_passes: int = 10
+    max_delta_s: float = 0.02
+    pad_mm: float | None = None  # air around the model; None = a quarter wavelength at sweep start
+    far_field: bool = True
+
+    def __post_init__(self) -> None:
+        if not 0 < self.sweep_start_ghz < self.sweep_stop_ghz:
+            raise DesignInputError("sweep start must be positive and below sweep stop")
+        if self.sweep_points < 2:
+            raise DesignInputError("a sweep needs at least 2 points")
+
+    @property
+    def pad(self) -> float:
+        """Air padding in mm. A quarter wavelength at the lowest swept frequency by default."""
+        return self.pad_mm if self.pad_mm is not None else 299.792458 / self.sweep_start_ghz / 4
+
+
+@dataclass(frozen=True)
+class Model:
+    name: str
+    variables: tuple[Variable, ...]
+    shapes: tuple[Shape, ...]
+    ports: tuple[LumpedPort, ...]
+    plan: SolvePlan
+    materials: tuple[Material, ...] = ()
+    notes: tuple[str, ...] = field(default=())
+
+    # ---------------------------------------------------------- variables
+    def values(self, **overrides: float) -> dict[str, float]:
+        """Variable values in model units, with ``overrides`` applied."""
+        out = {v.name: v.value for v in self.variables}
+        unknown = set(overrides) - set(out)
+        if unknown:
+            raise DesignInputError(f"{self.name}: no variable(s) {', '.join(sorted(unknown))}")
+        out.update(overrides)
+        return out
+
+    def variable(self, name: str) -> Variable:
+        for v in self.variables:
+            if v.name == name:
+                return v
+        raise DesignInputError(f"{self.name}: no variable {name!r}")
+
+    def with_values(self, **overrides: float) -> Model:
+        vals = self.values(**overrides)
+        return replace(self, variables=tuple(replace(v, value=vals[v.name]) for v in self.variables))
+
+    def shape(self, name: str) -> Shape:
+        for s in self.shapes:
+            if s.name == name:
+                return s
+        raise DesignInputError(f"{self.name}: no shape {name!r}")
+
+    # ---------------------------------------------------------- geometry
+    def points(self, shape: Shape, values: Mapping[str, float] | None = None) -> list[tuple[float, float, float]]:
+        """Corner points of ``shape`` evaluated with ``values`` (bounding points for solids)."""
+        vals = self.values() if values is None else values
+
+        def p(pt: Point) -> tuple[float, float, float]:
+            return (ex.evaluate(pt[0], vals), ex.evaluate(pt[1], vals), ex.evaluate(pt[2], vals))
+
+        if isinstance(shape, Polygon):
+            return [p(pt) for pt in shape.points]
+        if isinstance(shape, Box):
+            o, s = p(shape.origin), p(shape.size)
+            return [o, (o[0] + s[0], o[1] + s[1], o[2] + s[2])]
+        if isinstance(shape, Rectangle):
+            o = p(shape.origin)
+            a, b = ex.evaluate(shape.size[0], vals), ex.evaluate(shape.size[1], vals)
+            i, j = {"XY": (0, 1), "YZ": (1, 2), "XZ": (0, 2)}[shape.plane]
+            far = list(o)
+            far[i] += a
+            far[j] += b
+            return [o, (far[0], far[1], far[2])]
+        o = p(shape.origin)
+        r, h = ex.evaluate(shape.radius, vals), ex.evaluate(shape.height, vals)
+        k = "XYZ".index(shape.axis)
+        lo, hi = list(o), list(o)
+        for d in range(3):
+            if d != k:
+                lo[d] -= r
+                hi[d] += r
+        hi[k] += h
+        return [(lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2])]
+
+    def bounds(self, **overrides: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+        """Axis-aligned bounding box of all shapes (mm)."""
+        vals = self.values(**overrides)
+        pts = [pt for s in self.shapes for pt in self.points(s, vals)]
+        lo = tuple(min(pt[i] for pt in pts) for i in range(3))
+        hi = tuple(max(pt[i] for pt in pts) for i in range(3))
+        return (lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2])
+
+    # ---------------------------------------------------------- checks
+    def expressions(self) -> Iterator[tuple[str, Expr]]:
+        for s in self.shapes:
+            if isinstance(s, Polygon):
+                for pt in s.points:
+                    yield from ((s.name, e) for e in pt)
+            elif isinstance(s, Rectangle | Box):
+                yield from ((s.name, e) for e in (*s.origin, *s.size))
+            else:
+                yield from ((s.name, e) for e in (*s.origin, s.radius, s.height))
+        for p in self.ports:
+            yield from ((p.name, e) for e in (*p.start, *p.end))
+
+    def validate(self) -> None:
+        """Raise DesignInputError if names clash, references dangle, or a dimension is not positive."""
+        names = [v.name for v in self.variables]
+        dupes = {n for n in names if names.count(n) > 1}
+        if dupes:
+            raise DesignInputError(f"{self.name}: duplicate variable(s) {sorted(dupes)}")
+        shape_names = [s.name for s in self.shapes]
+        if len(set(shape_names)) != len(shape_names):
+            raise DesignInputError(f"{self.name}: duplicate shape names")
+        if not self.ports:
+            raise DesignInputError(f"{self.name}: a model needs at least one port")
+        mats = {m.name for m in self.materials} | BUILTIN_MATERIALS
+        for s in self.shapes:
+            if isinstance(s, Box | Cylinder) and s.material not in mats:
+                raise DesignInputError(f"{self.name}: shape {s.name!r} uses undefined material {s.material!r}")
+        sheets = {s.name for s in self.shapes if isinstance(s, Polygon | Rectangle)}
+        for p in self.ports:
+            if p.sheet not in sheets:
+                raise DesignInputError(f"{self.name}: port {p.name!r} needs sheet {p.sheet!r}")
+            sheet = self.shape(p.sheet)
+            if isinstance(sheet, Polygon | Rectangle) and sheet.conductor:
+                raise DesignInputError(f"{self.name}: port sheet {p.sheet!r} must not be a conductor")
+        vals = self.values()
+        for owner, e in self.expressions():
+            unknown = ex.names(e) - set(vals)
+            if unknown:
+                raise DesignInputError(f"{self.name}: {owner} refers to unknown variable(s) {sorted(unknown)}")
+            ex.evaluate(e, vals)
+        for s in self.shapes:
+            if isinstance(s, Box):
+                if any(ex.evaluate(d, vals) <= 0 for d in s.size):
+                    raise DesignInputError(f"{self.name}: box {s.name!r} has a non-positive size")
+            elif isinstance(s, Cylinder):
+                if ex.evaluate(s.radius, vals) <= 0 or ex.evaluate(s.height, vals) == 0:
+                    raise DesignInputError(f"{self.name}: cylinder {s.name!r} has zero size")
+            elif isinstance(s, Rectangle) and any(ex.evaluate(d, vals) == 0 for d in s.size):
+                raise DesignInputError(f"{self.name}: rectangle {s.name!r} has zero size")

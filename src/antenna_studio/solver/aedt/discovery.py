@@ -63,6 +63,14 @@ class AedtInstall:
         return int(year), int(minor)
 
     @property
+    def env_var(self) -> str | None:
+        """The variable AEDT's installer sets for this install (``ANSYSEM_ROOT252``), which PyAEDT reads."""
+        if self.version == "unknown":
+            return None
+        year, minor = self.version.split(".")
+        return f"ANSYSEM{'SV' if self.student else ''}_ROOT{year[-2:]}{minor}"
+
+    @property
     def executable(self) -> Path | None:
         names = ("ansysedtsv", "ansysedt") if self.student else ("ansysedt", "ansysedtsv")
         for name in names:

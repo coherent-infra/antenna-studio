@@ -58,11 +58,34 @@ class AntennaDefinition(ABC):
     ports: int
     Params: type[BaseModel]  # extra inputs (n_directors, gain_db, n_turns, f_on_ghz ...), validated
 
-    def synthesize(self, req: DesignRequest) -> SynthesisResult: ...  # pure, available
-    def build(self, s: SolverSession, syn: SynthesisResult) -> BuiltModel: ...  # roadmap
-    def tuner(self, req: DesignRequest) -> Tuner: ...  # roadmap
+    def synthesize(self, req: DesignRequest) -> SynthesisResult: ...  # closed-form starting dimensions
+    def model(self, req: DesignRequest) -> Model: ...  # solver-neutral geometry (patch today)
+    def tuner(self, req: DesignRequest, model: Model) -> ResonanceTuner: ...  # how to tune it
     def preview(self, syn: SynthesisResult) -> DisplayList: ...  # roadmap
 ```
+
+## Models and tuning
+
+An antenna does not talk to HFSS. `model()` returns a `Model` (`core/geometry.py`): named
+variables in mm, boxes, cylinders, polygon and rectangle sheets whose coordinates are
+expressions over those variables (`"patch_W/2 + gap"`), lumped ports, materials and a solve
+plan (adaptive frequency, sweep, open-region padding). A model is plain data: it is validated,
+measured and unit-tested without a solver, and `core/expr.py` evaluates its expressions safely
+(arithmetic and a few math functions only, no `eval`).
+
+`solver/aedt/render.py` draws a model in HFSS with every dimension as a design variable.
+`solver/aedt/backend.py` implements the small `Solver` interface (`set_variables`, `solve`
+returning S11 and input impedance) that tuners use, so tuners are tested against fake solvers
+with known physics and will work unchanged with another backend.
+
+`tuning/resonance.py` scales the resonant length by f_res / f0 and moves the matching knob. For
+inset-fed patches it reads the input resistance at resonance and inverts the cavity model
+R(y) = R_edge cos²(πy/L) for the inset depth directly; knobs without a closed form are stepped.
+If the targets are not met, the best settings seen are restored and solved again.
+
+`workflows.py` runs `build`, `solve` and `tune`: each run has its own folder (AEDT project,
+`run.log`, `result.json`, `s11.png`), AEDT is started from that folder, and the project is saved
+after every solve.
 
 Built-in antennas live in `src/antenna_studio/antennas/<type>/`. Third-party packages register
 their own through the `antenna_studio.antennas` entry-point group.

@@ -7,8 +7,8 @@ parametric full-wave model, solves it, tunes it until it meets its targets, and 
 that explains every number. It runs as a desktop app, as a command-line tool for scripts and
 clusters, and as a Python library.
 
-> **Status: pre-alpha.** Synthesis for all 17 antenna types, AEDT discovery and the CLI basics
-> work today; building and tuning in HFSS come next. See the [roadmap](docs/roadmap.md).
+> **Status: pre-alpha.** Synthesis works for all 17 antenna types. Building, solving and tuning
+> in HFSS work for the **patch** today; the other types follow. See the [roadmap](docs/roadmap.md).
 
 ---
 
@@ -90,15 +90,18 @@ antenna-studio gui
 # Starting dimensions only (no solver)
 antenna-studio synth patch --f0 2.45GHz --substrate "Rogers RO4003C" --h 1.524mm
 
-# Build the model in HFSS and open it
-antenna-studio build patch --f0 2.45GHz --substrate FR4 --h 1.6mm
+# Draw the parametric model in HFSS and leave it open
+antenna-studio build patch --f0 2.45GHz --substrate FR4 --h 1.6mm --gui
 
-# Build, tune and write the report; headless on a server
-antenna-studio tune cp-patch --f0 5.8GHz --substrate FR4 --h 1.6mm --non-graphical
+# Solve once at the synthesized dimensions
+antenna-studio solve patch --f0 2.45GHz --substrate FR4 --h 1.6mm
 
-# Tune the variables of an existing project
-antenna-studio tune-project my_antenna.aedt --target 3.5GHz
+# Tune until it resonates at f0 with a good match; headless
+antenna-studio tune patch --f0 2.45GHz --substrate FR4 --h 1.6mm --no-gui
 ```
+
+Each run gets its own folder under `projects.dir` with the AEDT project, `run.log`,
+`result.json` (inputs, every tuning step, final dimensions and performance) and `s11.png`.
 
 **Python**
 
@@ -108,10 +111,14 @@ from antenna_studio import registry
 patch = registry.get("patch")
 dims = patch.synthesize(f0="2.45GHz", substrate="FR4", h="1.6mm")
 print(dims.patch_L_mm, dims.inset_depth_mm)
+
+model = patch.model(f0="2.45GHz", substrate="FR4", h="1.6mm")  # solver-neutral geometry
+print(model.bounds())
 ```
 
-*Available now: `doctor`, `list`, `substrates`, `synth` and the Python API. `build`, `tune` and
-`tune-project` are next on the [roadmap](docs/roadmap.md).*
+*Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
+`tune` for the patch (`antenna-studio list` shows which types build in HFSS). The other antenna
+types, `tune-project`, reports and the desktop app are on the [roadmap](docs/roadmap.md).*
 
 ---
 
@@ -149,17 +156,19 @@ Settings come from (later wins): built-in defaults → `config.toml` in the user
 
 ```
 src/antenna_studio/
-  core/          data models, antenna contract, registry, units, transmission-line formulas
-  antennas/      one sub-package per antenna type (synthesis today; geometry and tuning next)
+  core/          data models, antenna contract, registry, solver-neutral geometry, results
+  antennas/      one sub-package per antenna type: synthesis, model and tuning
   materials/     substrate and waveguide catalogues
-  solver/aedt/   AEDT discovery, PyAEDT compatibility adapter, session lifecycle
+  tuning/        tuners (resonance and match today)
+  solver/        solver interface; aedt/: discovery, PyAEDT adapter, session, drawing, solving
+  workflows.py   build / solve / tune runs with their own folder, log and results
   config/        settings (TOML + environment) and per-OS folders
   cli/  gui/     command-line interface; desktop app (planned)
 tests/           unit tests (no solver needed) and reference data
 docs/            architecture, roadmap, per-antenna theory
 ```
 
-Planned packages (`jobs`, `reporting`, `rendering`, `custom`, `assistant`) are described in
+Planned packages (`jobs`, `reporting`, `custom`, `assistant`) are described in
 [docs/architecture.md](docs/architecture.md) and added as they are built.
 
 ---

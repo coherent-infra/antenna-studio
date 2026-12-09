@@ -166,6 +166,14 @@ def test_detect_backend_without_pyaedt(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # ------------------------------------------------------------------ session
+@pytest.fixture(autouse=True)
+def _private_environ(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sessions may set ANSYSEM*_ROOT variables; keep them out of the real process environment."""
+    import os
+
+    monkeypatch.setattr(os, "environ", dict(os.environ))
+
+
 @pytest.mark.parametrize("cls", [OlderHfss, ModernHfss])
 def test_session_opens_with_the_right_names(cls: type, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("antenna_studio.solver.aedt.session.running_aedt_pids", lambda: [])
@@ -229,3 +237,37 @@ def test_detect_backend_older_api(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(compat, "_has_module", lambda module: module == "pyaedt")
     b = compat.detect_backend()
     assert b is not None and b.name == compat.OLDER and b.module == "pyaedt"
+
+
+def test_env_var_names_follow_the_installer() -> None:
+    assert AedtInstall("2025.2", Path("."), True, "t").env_var == "ANSYSEMSV_ROOT252"
+    assert AedtInstall("2024.1", Path("."), False, "t").env_var == "ANSYSEM_ROOT241"
+    assert AedtInstall("unknown", Path("."), False, "t").env_var is None
+
+
+def test_session_exposes_an_install_found_by_folder_scan(tmp_path: Path) -> None:
+    from antenna_studio.solver.aedt.session import expose_install
+
+    env: dict[str, str] = {}
+    expose_install(AedtInstall("2025.2", tmp_path, True, "install folder"), env)
+    assert env == {"ANSYSEMSV_ROOT252": str(tmp_path)}
+    env["ANSYSEMSV_ROOT252"] = "elsewhere"
+    expose_install(AedtInstall("2025.2", tmp_path, True, "install folder"), env)
+    assert env["ANSYSEMSV_ROOT252"] == "elsewhere"  # an installer's own value is never overwritten
+
+
+def test_failure_to_start_aedt_is_a_solver_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    from antenna_studio.core.errors import SolverError
+
+    monkeypatch.setattr("antenna_studio.solver.aedt.session.running_aedt_pids", lambda: [])
+    monkeypatch.setattr("antenna_studio.solver.aedt.session.expose_install", lambda inst: None)
+
+    class Broken(ModernHfss):
+        def __init__(self, **kw: Any) -> None:
+            raise RuntimeError("AEDT is not installed on your system")
+
+    s = AedtSession(
+        AedtInstall("2025.2", Path("."), True, "t"), backend=compat.Backend(compat.MODERN, "1", "x"), hfss_class=Broken
+    )
+    with pytest.raises(SolverError, match="could not start AEDT 2025 R2 Student"):
+        s.open("p", "d")

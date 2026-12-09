@@ -1,0 +1,304 @@
+"""Rendering, solving and full runs against a fake HFSS that records what it is asked to do."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+
+from antenna_studio import registry, workflows
+from antenna_studio.config.settings import load_settings
+from antenna_studio.core.errors import DesignInputError, SolverError
+from antenna_studio.solver.aedt import backend as backend_mod
+from antenna_studio.solver.aedt import compat, discovery, session
+from antenna_studio.solver.aedt.backend import AedtSolver
+from antenna_studio.solver.aedt.render import check_tunable, render
+
+
+class FakeData:
+    def __init__(self, f: np.ndarray, unit: str, s11: np.ndarray, z: np.ndarray, port: str = "P1") -> None:
+        self.primary_sweep = "Freq"
+        self.units_sweeps = {"Freq": unit}
+        self._d = {
+            f"dB(S({port},{port}))": s11,
+            f"re(Z({port},{port}))": z.real,
+            f"im(Z({port},{port}))": z.imag,
+        }
+        self._f = f
+
+    def get_expression_data(self, expression: str) -> tuple[np.ndarray, np.ndarray]:
+        return self._f, self._d[expression]
+
+
+class FakeHfss:
+    """Records calls; ``fail`` names a method that should report failure."""
+
+    def __init__(self, fail: str = "", data: list[Any] | None = None) -> None:
+        self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
+        self.vars: dict[str, str] = {}
+        self.fail = fail
+        self.data = list(data or [])
+        self.materials = SimpleNamespace(add_material=self._add_material)
+        self.modeler = SimpleNamespace(
+            model_units="",
+            create_box=self._rec("create_box"),
+            create_cylinder=self._rec("create_cylinder"),
+            create_polyline=self._rec("create_polyline"),
+            create_rectangle=self._rec("create_rectangle"),
+            create_air_region=self._rec("create_air_region", SimpleNamespace(name="Region")),
+        )
+        self.post = SimpleNamespace(get_solution_data=self._solution)
+
+    def _rec(self, name: str, ret: Any = True) -> Any:
+        def f(*args: Any, **kwargs: Any) -> Any:
+            self.calls.append((name, args, kwargs))
+            return False if self.fail == name else ret
+
+        return f
+
+    def _add_material(self, name: str) -> Any:
+        self.calls.append(("add_material", (name,), {}))
+        return SimpleNamespace(permittivity=None, dielectric_loss_tangent=None)
+
+    def _solution(self, **kwargs: Any) -> Any:
+        self.calls.append(("get_solution_data", (), kwargs))
+        return self.data.pop(0) if self.data else None
+
+    def __setitem__(self, k: str, v: str) -> None:
+        self.vars[k] = v
+
+    def __getattr__(self, name: str) -> Any:  # every other HFSS method
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return self._rec(name)
+
+    def names(self) -> list[str]:
+        return [c[0] for c in self.calls]
+
+
+def _patch_model() -> Any:
+    return registry.get("patch").model(f0=2.4, substrate="FR4", h=1.6)
+
+
+# ------------------------------------------------------------------ render
+def test_render_draws_the_whole_patch() -> None:
+    model = _patch_model()
+    h = FakeHfss()
+    render(h, model)
+    assert h.modeler.model_units == "mm"
+    assert set(h.vars) == {v.name for v in model.variables}
+    assert h.vars["sub_h"] == "1.6mm"
+    names = h.names()
+    for expected in (
+        "add_material",
+        "create_box",
+        "create_rectangle",
+        "create_polyline",
+        "assign_perfecte_to_sheets",
+        "lumped_port",
+        "create_air_region",
+        "assign_radiation_boundary_to_objects",
+        "insert_infinite_sphere",
+        "create_setup",
+        "create_linear_count_sweep",
+    ):
+        assert expected in names, expected
+    pec = next(c for c in h.calls if c[0] == "assign_perfecte_to_sheets")
+    assert sorted(pec[1][0]) == ["Ground", "Patch"]  # the port sheet must not be PEC
+    port = next(c for c in h.calls if c[0] == "lumped_port")
+    line = port[2]["integration_line"]
+    assert line[0][2] == 0 and line[1][2] == pytest.approx(1.6)  # ground to strip, numeric
+    assert line[0][1] == pytest.approx(-model.values()["feed_len"])
+    box = next(c for c in h.calls if c[0] == "create_box")
+    assert "patch_W" in box[1][1][0]  # the substrate follows the patch width
+    setup = next(c for c in h.calls if c[0] == "create_setup")
+    assert setup[2]["Frequency"] == "2.4GHz"
+    sweep = next(c for c in h.calls if c[0] == "create_linear_count_sweep")
+    assert sweep[1][2:5] == (pytest.approx(1.68), pytest.approx(3.12), 131)
+
+
+@pytest.mark.parametrize("method", ["create_box", "create_polyline", "lumped_port", "create_setup"])
+def test_render_reports_hfss_failures(method: str) -> None:
+    with pytest.raises(SolverError):
+        render(FakeHfss(fail=method), _patch_model())
+
+
+def test_tuned_variables_must_not_move_ports() -> None:
+    model = _patch_model()
+    check_tunable(model, ["patch_L", "inset_y"])
+    with pytest.raises(DesignInputError, match="feed_len"):
+        check_tunable(model, ["feed_len"])
+
+
+# ------------------------------------------------------------------ backend
+def _data(unit: str = "GHz", scale: float = 1.0) -> FakeData:
+    f = np.linspace(2.0, 2.8, 81)
+    z = 50 / (1 + 1j * 30 * (f / 2.4 - 2.4 / f))
+    s = 20 * np.log10(np.abs((z - 50) / (z + 50)) + 1e-12)
+    return FakeData(f * scale, unit, s, z)
+
+
+def test_solver_reads_s11_impedance_and_unit() -> None:
+    h = FakeHfss(data=[_data("MHz", 1000.0)])
+    solver = AedtSolver(h, _patch_model())
+    solver.set_variables({"patch_L": 28.5})
+    assert h.vars["patch_L"] == "28.5mm"
+    r = solver.solve()
+    assert r.f_res_ghz == pytest.approx(2.4, abs=0.005)
+    assert r.zin_at(2.4) == pytest.approx(50, abs=1)
+    assert "save_project" in h.names()
+    assert solver.solves == 1
+
+
+def test_solver_retries_once_when_hfss_returns_no_data(caplog: pytest.LogCaptureFixture) -> None:
+    h = FakeHfss(data=[None, _data()])
+    solver = AedtSolver(h, _patch_model())
+    with caplog.at_level(logging.WARNING):
+        solver.solve()
+    assert solver.solves == 2
+    assert "solving once more" in caplog.text
+
+
+def test_solver_errors_are_explained() -> None:
+    with pytest.raises(SolverError, match="Message Manager"):
+        AedtSolver(FakeHfss(fail="analyze_setup"), _patch_model()).solve()
+    with pytest.raises(SolverError, match="no S11 data"):
+        AedtSolver(FakeHfss(data=[None, None]), _patch_model()).solve()
+    with pytest.raises(DesignInputError):
+        AedtSolver(FakeHfss(), _patch_model()).set_variables({"nope": 1.0})
+
+
+def test_backend_module_exposes_solver() -> None:
+    assert backend_mod.AedtSolver is AedtSolver
+
+
+# ------------------------------------------------------------------ full run
+class FakePatchHfss(FakeHfss):
+    """Behaves like a patch: resonance follows patch_L, resistance follows the inset."""
+
+    def analyze_setup(self, *a: Any, **k: Any) -> bool:
+        self.calls.append(("analyze_setup", a, k))
+        L = float(self.vars["patch_L"].removesuffix("mm"))
+        y = float(self.vars["inset_y"].removesuffix("mm"))
+        f = np.linspace(1.68, 3.12, 131)
+        fr = 2.4 * 28.4 / L
+        z = 280 * np.cos(np.pi * y / L) ** 2 / (1 + 1j * 35 * (f / fr - fr / f))
+        s = 20 * np.log10(np.abs((z - 50) / (z + 50)) + 1e-12)
+        self.data.append(FakeData(f, "GHz", s, z))
+        return True
+
+
+@pytest.fixture
+def fake_aedt(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
+    state: dict[str, Any] = {}
+    install = discovery.AedtInstall("2025.2", tmp_path, True, "test")
+    monkeypatch.setattr(compat, "require_backend", lambda: compat.Backend(compat.MODERN, "1.11", "x"))
+    monkeypatch.setattr(discovery, "find_installs", lambda **k: [install])
+    monkeypatch.setattr("antenna_studio.workflows.check_disk_space", lambda *a: [])
+
+    class FakeSession:
+        def __init__(self, inst: Any, options: Any, backend: Any = None) -> None:
+            state["options"] = options
+            self.hfss = FakePatchHfss()
+            state["hfss"] = self.hfss
+
+        def open(self, project: Path, design: str) -> Any:
+            state["project"], state["cwd"] = project, Path.cwd()
+            return self.hfss
+
+        def save(self) -> None:
+            self.hfss.calls.append(("session.save", (), {}))
+
+        def __enter__(self) -> Any:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            state["released"] = True
+
+    monkeypatch.setattr(session, "AedtSession", FakeSession)
+    return state
+
+
+def test_tune_run_end_to_end(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    settings = load_settings(None, projects={"dir": tmp_path / "projects"}, aedt={"non_graphical": True})
+    req = registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6)
+    before = Path.cwd()
+    res = workflows.run(req, settings, mode="tune")
+    assert Path.cwd() == before
+    assert fake_aedt["cwd"] == res.ctx.out_dir  # AEDT runs from the run folder (its batch.log lands there)
+    assert fake_aedt["released"]
+    assert fake_aedt["options"].non_graphical
+    assert res.tune is not None and res.tune.success, res.tune.message if res.tune else None
+    summary = json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))
+    assert summary["tuning"]["success"] is True
+    assert summary["result"]["f_res_ghz"] == pytest.approx(2.4, rel=0.007)
+    assert (res.ctx.out_dir / "s11.png").stat().st_size > 1000
+    log = (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
+    assert "solve 1" in log and "run finished" in log
+    assert fake_aedt["project"] == res.ctx.project_path
+    assert not logging.getLogger("antenna_studio").handlers or all(
+        not isinstance(h, logging.FileHandler) for h in logging.getLogger("antenna_studio").handlers
+    )
+
+
+def test_build_run_draws_without_solving(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    settings = load_settings(None, projects={"dir": tmp_path})
+    req = registry.get("patch").request(f0=5.8, substrate="RO4003C", h=0.813)
+    res = workflows.run(req, settings, mode="build", graphical=True)
+    assert res.response is None and res.tune is None
+    assert "analyze_setup" not in fake_aedt["hfss"].names()
+    assert fake_aedt["options"].non_graphical is False
+    assert json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))["antenna"] == "patch"
+
+
+def test_run_refuses_unbuildable_antenna_and_bad_mode(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    from antenna_studio.core.errors import NotAvailableYetError
+
+    settings = load_settings(None, projects={"dir": tmp_path})
+    with pytest.raises(NotAvailableYetError):
+        workflows.run(registry.get("horn").request(f0=10), settings)
+    with pytest.raises(ValueError, match="mode"):
+        workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="x")
+
+
+def test_run_folders_are_unique(tmp_path: Path) -> None:
+    req = registry.get("patch").request(f0=2.45, substrate="FR4", h=1.6)
+    a = workflows.RunContext.create(tmp_path, req)
+    b = workflows.RunContext.create(tmp_path, req)
+    assert a.out_dir != b.out_dir
+    assert a.name.startswith("patch_2p45GHz_")
+
+
+# ------------------------------------------------------------------ CLI
+def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from antenna_studio.cli.main import app
+
+    runner = CliRunner()
+    out = runner.invoke(
+        app, ["tune", "patch", "--f0", "2.4GHz", "--substrate", "FR4", "--h", "1.6mm", "--out", str(tmp_path), "--json"]
+    )
+    assert out.exit_code == 0, out.output
+    summary = json.loads(out.output)
+    assert summary["tuning"]["success"] is True
+    assert Path(summary["project"]).parent.parent == tmp_path
+
+    text = runner.invoke(
+        app, ["tune", "patch", "--f0", "2.4GHz", "--substrate", "FR4", "--h", "1.6mm", "--out", str(tmp_path)]
+    )
+    assert text.exit_code == 0, text.output
+    assert "targets met" in text.output and "patch_L" in text.output
+
+    bad = runner.invoke(app, ["tune", "horn", "--f0", "10GHz", "--out", str(tmp_path)])
+    assert bad.exit_code == 1 and "not available yet" in bad.output
+
+    listing = runner.invoke(app, ["list"])
+    assert "HFSS build" in listing.output
+    rows = {line.split()[0]: line for line in listing.output.splitlines()[2:]}
+    assert "yes" in rows["patch"] and "yes" not in rows["horn"]

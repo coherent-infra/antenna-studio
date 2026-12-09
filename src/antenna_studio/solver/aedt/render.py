@@ -1,0 +1,125 @@
+"""Draw a :class:`~antenna_studio.core.geometry.Model` in HFSS through PyAEDT.
+
+Written against the current PyAEDT API (``ansys.aedt.core``). Every geometry coordinate is
+passed as an expression over HFSS design variables, so changing a variable later re-draws all
+dependent shapes. Port integration lines are evaluated to numbers when the port is created:
+tuners must not change variables that move a port (checked by :func:`check_tunable`).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+from typing import Any
+
+from antenna_studio.core import expr as ex
+from antenna_studio.core.errors import DesignInputError, SolverError
+from antenna_studio.core.geometry import BUILTIN_MATERIALS, Box, Cylinder, Model, Polygon, Rectangle
+
+log = logging.getLogger(__name__)
+
+SETUP = "Setup1"
+SWEEP = "Sweep1"
+SPHERE = "Infinite Sphere1"
+RADIATION = "Rad1"
+PEC_SHEETS = "PEC_sheets"
+
+
+def _e(value: ex.Expr) -> str:
+    """An expression as HFSS text. Numbers are written in full precision; HFSS reads them in model units."""
+    return value if isinstance(value, str) else f"{float(value):.12g}"
+
+
+def _pt(point: Iterable[ex.Expr]) -> list[str]:
+    return [_e(v) for v in point]
+
+
+def check_tunable(model: Model, variables: Iterable[str]) -> None:
+    """Raise if any tuned variable moves a port (port lines are fixed when the port is created)."""
+    port_vars = {n for p in model.ports for e in (*p.start, *p.end) for n in ex.names(e)}
+    clash = port_vars & set(variables)
+    if clash:
+        raise DesignInputError(f"{model.name}: tuned variable(s) {sorted(clash)} would move a port")
+
+
+def render(hfss: Any, model: Model) -> None:
+    """Create variables, materials, shapes, ports, open region, far-field sphere, setup and sweep."""
+    model.validate()
+    hfss.modeler.model_units = "mm"
+    for v in model.variables:
+        hfss[v.name] = f"{v.value:.12g}{v.unit}"
+    for m in model.materials:
+        if m.name in BUILTIN_MATERIALS:
+            continue
+        mat = hfss.materials.add_material(m.name)
+        if not mat:
+            raise SolverError(f"HFSS refused material {m.name!r}")
+        mat.permittivity = m.er
+        mat.dielectric_loss_tangent = m.tand
+
+    sheets: list[str] = []
+    for s in model.shapes:
+        if isinstance(s, Box):
+            obj = hfss.modeler.create_box(_pt(s.origin), _pt(s.size), name=s.name, material=s.material)
+        elif isinstance(s, Cylinder):
+            obj = hfss.modeler.create_cylinder(
+                s.axis, _pt(s.origin), _e(s.radius), _e(s.height), name=s.name, material=s.material
+            )
+        elif isinstance(s, Polygon):
+            obj = hfss.modeler.create_polyline(
+                [_pt(p) for p in s.points], cover_surface=True, close_surface=True, name=s.name
+            )
+        else:
+            obj = hfss.modeler.create_rectangle(s.plane, _pt(s.origin), [_e(x) for x in s.size], name=s.name)
+        if not obj:
+            raise SolverError(f"HFSS could not create {type(s).__name__.lower()} {s.name!r}")
+        if isinstance(s, Polygon | Rectangle) and s.conductor:
+            sheets.append(s.name)
+    if sheets and not hfss.assign_perfecte_to_sheets(sheets, name=PEC_SHEETS):
+        raise SolverError("HFSS could not make the conductor sheets perfect electric conductors")
+
+    values = model.values()
+    for p in model.ports:
+        line = [[ex.evaluate(e, values) for e in p.start], [ex.evaluate(e, values) for e in p.end]]
+        if not hfss.lumped_port(p.sheet, integration_line=line, impedance=p.impedance_ohm, name=p.name):
+            raise SolverError(f"HFSS could not create port {p.name!r}")
+
+    plan = model.plan
+    pad = plan.pad
+    region = hfss.modeler.create_air_region(
+        x_pos=pad, y_pos=pad, z_pos=pad, x_neg=pad, y_neg=pad, z_neg=pad, is_percentage=False
+    )
+    if not region or not hfss.assign_radiation_boundary_to_objects(region.name, name=RADIATION):
+        raise SolverError("HFSS could not create the radiation boundary")
+    if plan.far_field and not hfss.insert_infinite_sphere(
+        phi_start=0, phi_stop=360, phi_step=2, theta_start=0, theta_stop=180, theta_step=2, name=SPHERE
+    ):
+        log.warning("could not create the far-field sphere; add one in HFSS to see patterns")
+
+    setup = hfss.create_setup(
+        SETUP, Frequency=f"{plan.f_adapt_ghz:.12g}GHz", MaximumPasses=plan.max_passes, MaxDeltaS=plan.max_delta_s
+    )
+    if not setup:
+        raise SolverError("HFSS could not create the solution setup")
+    sweep = hfss.create_linear_count_sweep(
+        SETUP,
+        "GHz",
+        plan.sweep_start_ghz,
+        plan.sweep_stop_ghz,
+        plan.sweep_points,
+        name=SWEEP,
+        save_fields=False,
+        sweep_type=plan.sweep_type,
+    )
+    if not sweep:
+        raise SolverError("HFSS could not create the frequency sweep")
+    log.info(
+        "model %r drawn: %d shapes, %d port(s), sweep %.3g-%.3g GHz (%d points, %s)",
+        model.name,
+        len(model.shapes),
+        len(model.ports),
+        plan.sweep_start_ghz,
+        plan.sweep_stop_ghz,
+        plan.sweep_points,
+        plan.sweep_type,
+    )

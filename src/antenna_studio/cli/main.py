@@ -4,6 +4,9 @@ antenna-studio doctor        check Python, PyAEDT and the AEDT installations
 antenna-studio list          antenna types
 antenna-studio substrates    substrate catalogue
 antenna-studio synth ...     starting dimensions (no solver)
+antenna-studio build ...     draw the antenna in HFSS
+antenna-studio solve ...     draw and solve once
+antenna-studio tune ...      draw, then iterate solves until the antenna meets its targets
 """
 
 from __future__ import annotations
@@ -72,6 +75,7 @@ def list_cmd(as_json: JsonOpt = False) -> None:
                 "family": d.family.value,
                 "substrate": d.substrate_use.value,
                 "ports": d.ports,
+                "hfss_model": d.can_build,
                 "f0": d.f0_meaning,
                 "params": params,
             }
@@ -79,8 +83,18 @@ def list_cmd(as_json: JsonOpt = False) -> None:
     if as_json:
         typer.echo(json.dumps(items, indent=2))
         return
-    rows = [[i["key"], i["label"], i["family"], i["substrate"], ", ".join(i["params"]) or "-"] for i in items]
-    typer.echo(_table(rows, ["key", "name", "family", "substrate", "extra parameters"]))
+    rows = [
+        [
+            i["key"],
+            i["label"],
+            i["family"],
+            i["substrate"],
+            "yes" if i["hfss_model"] else "-",
+            ", ".join(i["params"]) or "-",
+        ]
+        for i in items
+    ]
+    typer.echo(_table(rows, ["key", "name", "family", "substrate", "HFSS build", "extra parameters"]))
 
 
 @app.command("substrates")
@@ -139,6 +153,115 @@ def synth_cmd(
         typer.secho(f"note: {n}", fg=typer.colors.YELLOW)
     if d.substrate_use is SubstrateUse.OPTIONAL and substrate is None:
         typer.echo("(free-space version; pass --substrate and --h for the printed one)")
+
+
+# ------------------------------------------------------------------ HFSS runs
+AntennaArg = Annotated[str, typer.Argument(help="antenna key or name, see `antenna-studio list`")]
+F0Opt = Annotated[str, typer.Option(help="design frequency, e.g. 2.45GHz")]
+SubOpt = Annotated[str | None, typer.Option(help="catalogue name or Custom; omit for free space")]
+HOpt = Annotated[str | None, typer.Option(help="substrate thickness, e.g. 1.6mm")]
+ErOpt = Annotated[float | None, typer.Option(help="relative permittivity (overrides the catalogue)")]
+TandOpt = Annotated[float | None, typer.Option(help="loss tangent (overrides the catalogue)")]
+ParamOpt = Annotated[list[str] | None, typer.Option("--param", "-p", help="extra parameter name=value (repeatable)")]
+OutOpt = Annotated[Path | None, typer.Option("--out", help="projects folder for this run (default: settings)")]
+GuiOpt = Annotated[
+    bool | None, typer.Option("--gui/--no-gui", help="show the AEDT window (default: setting aedt.non_graphical)")
+]
+CoresOpt = Annotated[int | None, typer.Option(help="CPU cores for the solver (default: AEDT's choice)")]
+
+
+def _run(
+    mode: str,
+    antenna: str,
+    f0: str,
+    substrate: str | None,
+    h: str | None,
+    er: float | None,
+    tand: float | None,
+    param: list[str] | None,
+    out: Path | None,
+    gui: bool | None,
+    cores: int | None,
+    config: Path | None,
+    as_json: bool,
+) -> None:
+    import logging
+
+    from antenna_studio import workflows
+
+    overrides: dict[str, Any] = {"projects": {"dir": out}} if out else {}
+    try:
+        settings = load_settings(config, **overrides)
+        d = registry.get(antenna)
+        extras = dict(_parse_param(p) for p in (param or []))
+        request = d.request(f0=f0, substrate=substrate, h=h, er=er, tand=tand, **extras)
+    except (AntennaStudioError, ValueError) as e:
+        raise _fail(str(e)) from None
+    if not as_json:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
+        pkg = logging.getLogger(workflows.PKG_LOGGER)
+        pkg.addHandler(handler)
+        pkg.setLevel(logging.INFO)
+    try:
+        result = workflows.run(request, settings, mode=mode, graphical=gui, cores=cores)
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    summary = result.summary()
+    if as_json:
+        typer.echo(json.dumps(summary, indent=2))
+        return
+    typer.echo()
+    typer.secho(f"{d.label} at {request.f0_ghz:g} GHz: {mode} finished in {summary['elapsed_s']:.0f} s", bold=True)
+    res = summary.get("result")
+    if res:
+        band = res["band_10db_ghz"]
+        typer.echo(f"  resonance      {res['f_res_ghz']:.4f} GHz")
+        typer.echo(
+            f"  S11 minimum    {res['s11_min_db']:.2f} dB   (at {request.f0_ghz:g} GHz: {res['s11_at_f0_db']:.2f} dB)"
+        )
+        typer.echo(
+            "  -10 dB band    "
+            + (f"{band[0]:.4f}-{band[1]:.4f} GHz ({(band[1] - band[0]) * 1e3:.0f} MHz)" if band else "not reached")
+        )
+    tune = summary.get("tuning")
+    if tune:
+        colour = typer.colors.GREEN if tune["success"] else typer.colors.YELLOW
+        typer.secho(f"  tuning         {tune['message']} ({tune['solves']} solves)", fg=colour)
+        for k, v in tune["final_values_mm"].items():
+            typer.echo(f"  {k:<14} {summary['start_values_mm'][k]:.3f} -> {v:.3f} mm")
+    typer.echo(f"  project        {summary['project']}")
+    typer.echo(f"  results        {result.ctx.out_dir}")
+
+
+@app.command("build")
+def build_cmd(
+    antenna: AntennaArg, f0: F0Opt, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
+    tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
+    config: ConfigOpt = None, as_json: JsonOpt = False,
+) -> None:  # fmt: skip
+    """Draw the antenna in HFSS with ports, open region, far-field sphere and frequency sweep."""
+    _run("build", antenna, f0, substrate, h, er, tand, param, out, gui, None, config, as_json)
+
+
+@app.command("solve")
+def solve_cmd(
+    antenna: AntennaArg, f0: F0Opt, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
+    tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
+    cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
+) -> None:  # fmt: skip
+    """Draw the antenna at its synthesized dimensions and solve it once."""
+    _run("solve", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json)
+
+
+@app.command("tune")
+def tune_cmd(
+    antenna: AntennaArg, f0: F0Opt, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
+    tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
+    cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
+) -> None:  # fmt: skip
+    """Draw the antenna, then solve and adjust it until it resonates at f0 with a good match."""
+    _run("tune", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json)
 
 
 def _pkg_version(name: str) -> str | None:

@@ -1,0 +1,71 @@
+"""HFSS implementation of :class:`antenna_studio.solver.base.Solver`."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+import numpy as np
+
+from antenna_studio.core.errors import SolverError
+from antenna_studio.core.geometry import Model
+from antenna_studio.core.results import PortResponse, to_ghz_array
+from antenna_studio.solver.aedt.render import SETUP, SWEEP
+
+log = logging.getLogger(__name__)
+
+_LOCK_HINT = (
+    "Open the HFSS Message Manager for details. If it mentions locked files (.asol_priv, .lock) or "
+    "'Error updating solution state', close every AEDT window, end ansysedt processes, and run again."
+)
+
+
+class AedtSolver:
+    """Solves an already-drawn model and reads the first port's S11 and input impedance."""
+
+    def __init__(self, hfss: Any, model: Model, cores: int | None = None) -> None:
+        self.hfss = hfss
+        self.model = model
+        self.cores = cores
+        self.solves = 0
+        port = model.ports[0].name
+        self._s11 = f"dB(S({port},{port}))"
+        self._zre = f"re(Z({port},{port}))"
+        self._zim = f"im(Z({port},{port}))"
+
+    def set_variables(self, values: Mapping[str, float]) -> None:
+        for name, value in values.items():
+            self.hfss[name] = f"{value:.12g}{self.model.variable(name).unit}"
+
+    def _analyze(self) -> None:
+        self.solves += 1
+        ok = self.hfss.analyze_setup(SETUP, cores=self.cores)
+        if ok is False:
+            raise SolverError(f"HFSS reported an error while solving. {_LOCK_HINT}")
+
+    def read(self) -> PortResponse | None:
+        """Read the last solution, or None if HFSS has none (for example after an engine restart)."""
+        data = self.hfss.post.get_solution_data(
+            expressions=[self._s11, self._zre, self._zim], setup_sweep_name=f"{SETUP} : {SWEEP}"
+        )
+        if not data:
+            return None
+        f, s11 = data.get_expression_data(self._s11)
+        _, zre = data.get_expression_data(self._zre)
+        _, zim = data.get_expression_data(self._zim)
+        unit = (getattr(data, "units_sweeps", None) or {}).get(data.primary_sweep) or "GHz"
+        f_ghz = to_ghz_array(f, unit)
+        return PortResponse(f_ghz, np.asarray(s11, dtype=float), np.asarray(zre) + 1j * np.asarray(zim))
+
+    def solve(self) -> PortResponse:
+        self._analyze()
+        resp = self.read()
+        if resp is None:
+            log.warning("HFSS returned no data after solving (the engine may have restarted); solving once more")
+            self._analyze()
+            resp = self.read()
+        if resp is None:
+            raise SolverError(f"HFSS solved but returned no S11 data. {_LOCK_HINT}")
+        self.hfss.save_project()  # a crash later must not lose this solution
+        return resp

@@ -7,15 +7,32 @@ the roadmap (docs/roadmap.md).
 from __future__ import annotations
 
 import logging
+import os
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from antenna_studio.core.errors import SolverError
 from antenna_studio.solver.aedt import compat
 from antenna_studio.solver.aedt.discovery import AedtInstall
 from antenna_studio.utils.system import running_aedt_pids
 
 log = logging.getLogger(__name__)
+
+
+def expose_install(install: AedtInstall, env: MutableMapping[str, str] | None = None) -> None:
+    """Make sure PyAEDT can see ``install``.
+
+    PyAEDT only looks for AEDT through the installer's environment variable. It is missing when
+    AEDT was found by folder scan or set with ``aedt.root``, and in shells started before AEDT was
+    installed. Set it for this process (never for the system) when it is absent.
+    """
+    env = os.environ if env is None else env
+    var = install.env_var
+    if var and not env.get(var):
+        env[var] = str(install.root)
+        log.info("set %s=%s for this session so PyAEDT can find AEDT", var, install.root)
 
 
 @dataclass(frozen=True)
@@ -76,12 +93,17 @@ class AedtSession:
             student_version=self.install.student or None,
         )
         log.debug("opening HFSS with %s", kwargs)
-        self.hfss = cls(**kwargs)
+        expose_install(self.install)
+        try:
+            self.hfss = cls(**kwargs)
+        except Exception as e:  # PyAEDT raises many types; report one clear error
+            raise SolverError(f"could not start AEDT {self.install.release} at {self.install.root}: {e}") from e
         return self.hfss
 
     def attach_active(self) -> Any:
         """Attach to the project and design currently active in a running AEDT window."""
         cls = self._cls()
+        expose_install(self.install)
         kwargs = compat.map_kwargs(
             cls,
             version=self._version_arg(),
