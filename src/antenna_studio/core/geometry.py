@@ -62,6 +62,7 @@ class Cylinder:
     radius: Expr
     height: Expr  # signed: negative grows along -axis
     material: str
+    segments: int = 0  # 0 = true curved surface; N >= 3 = N-sided prism
 
 
 @dataclass(frozen=True)
@@ -84,7 +85,19 @@ class Rectangle:
     conductor: bool = True
 
 
-Shape = Box | Cylinder | Polygon | Rectangle
+@dataclass(frozen=True)
+class Circle:
+    """A flat disc centred on ``center`` in ``plane``; ``conductor`` makes it a perfect electric sheet."""
+
+    name: str
+    plane: Plane
+    center: Point
+    radius: Expr
+    conductor: bool = True
+
+
+Shape = Box | Cylinder | Polygon | Rectangle | Circle
+Sheet = Polygon | Rectangle | Circle
 
 
 @dataclass(frozen=True)
@@ -181,6 +194,15 @@ class Model:
             far[i] += a
             far[j] += b
             return [o, (far[0], far[1], far[2])]
+        if isinstance(shape, Circle):
+            c = p(shape.center)
+            r = ex.evaluate(shape.radius, vals)
+            i, j = {"XY": (0, 1), "YZ": (1, 2), "XZ": (0, 2)}[shape.plane]
+            lo_c, hi_c = list(c), list(c)
+            for k in (i, j):
+                lo_c[k] -= r
+                hi_c[k] += r
+            return [(lo_c[0], lo_c[1], lo_c[2]), (hi_c[0], hi_c[1], hi_c[2])]
         o = p(shape.origin)
         r, h = ex.evaluate(shape.radius, vals), ex.evaluate(shape.height, vals)
         k = "XYZ".index(shape.axis)
@@ -208,6 +230,8 @@ class Model:
                     yield from ((s.name, e) for e in pt)
             elif isinstance(s, Rectangle | Box):
                 yield from ((s.name, e) for e in (*s.origin, *s.size))
+            elif isinstance(s, Circle):
+                yield from ((s.name, e) for e in (*s.center, s.radius))
             else:
                 yield from ((s.name, e) for e in (*s.origin, s.radius, s.height))
         for p in self.ports:
@@ -228,12 +252,12 @@ class Model:
         for s in self.shapes:
             if isinstance(s, Box | Cylinder) and s.material not in mats:
                 raise DesignInputError(f"{self.name}: shape {s.name!r} uses undefined material {s.material!r}")
-        sheets = {s.name for s in self.shapes if isinstance(s, Polygon | Rectangle)}
+        sheets = {s.name for s in self.shapes if isinstance(s, Sheet)}
         for p in self.ports:
             if p.sheet not in sheets:
                 raise DesignInputError(f"{self.name}: port {p.name!r} needs sheet {p.sheet!r}")
             sheet = self.shape(p.sheet)
-            if isinstance(sheet, Polygon | Rectangle) and sheet.conductor:
+            if isinstance(sheet, Sheet) and sheet.conductor:
                 raise DesignInputError(f"{self.name}: port sheet {p.sheet!r} must not be a conductor")
         vals = self.values()
         for owner, e in self.expressions():
@@ -250,3 +274,5 @@ class Model:
                     raise DesignInputError(f"{self.name}: cylinder {s.name!r} has zero size")
             elif isinstance(s, Rectangle) and any(ex.evaluate(d, vals) == 0 for d in s.size):
                 raise DesignInputError(f"{self.name}: rectangle {s.name!r} has zero size")
+            elif isinstance(s, Circle) and ex.evaluate(s.radius, vals) <= 0:
+                raise DesignInputError(f"{self.name}: circle {s.name!r} has a non-positive radius")

@@ -11,6 +11,7 @@ antenna-studio tune ...      draw, then iterate solves until the antenna meets i
 
 from __future__ import annotations
 
+import contextlib
 import json
 import platform
 import sys
@@ -197,16 +198,22 @@ def _run(
         request = d.request(f0=f0, substrate=substrate, h=h, er=er, tand=tand, **extras)
     except (AntennaStudioError, ValueError) as e:
         raise _fail(str(e)) from None
+    pkg = logging.getLogger(workflows.PKG_LOGGER)
+    handler: logging.Handler | None = None
     if not as_json:
         handler = logging.StreamHandler(sys.stderr)
         handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
-        pkg = logging.getLogger(workflows.PKG_LOGGER)
         pkg.addHandler(handler)
         pkg.setLevel(logging.INFO)
     try:
-        result = workflows.run(request, settings, mode=mode, graphical=gui, cores=cores)
+        # --json promises machine-readable stdout: PyAEDT prints to stdout, so send it to stderr
+        with contextlib.redirect_stdout(sys.stderr) if as_json else contextlib.nullcontext():
+            result = workflows.run(request, settings, mode=mode, graphical=gui, cores=cores)
     except AntennaStudioError as e:
         raise _fail(str(e)) from None
+    finally:
+        if handler is not None:
+            pkg.removeHandler(handler)
     summary = result.summary()
     if as_json:
         typer.echo(json.dumps(summary, indent=2))

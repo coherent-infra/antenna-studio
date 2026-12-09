@@ -162,3 +162,59 @@ def test_step_match_respects_bounds() -> None:
 def test_inset_bounds_follow_length() -> None:
     m = InsetMatch("y", "L", lo_frac=0.1, hi_frac=0.4)
     assert m.bounds({"L": 20.0}) == (2.0, 8.0)
+
+
+# ------------------------------------------------------------------ wideband and oscillation
+class FakeWideband:
+    """A printed-monopole-like response: a broad -10 dB band centred on fc = 2.4 * L0 / L, with two
+    notches whose relative depth flips as L changes, so the deepest dip jumps from side to side."""
+
+    def __init__(self, l0: float = 20.0) -> None:
+        self.l0 = l0
+        self.values: dict[str, float] = {}
+        self.f = np.linspace(1.6, 3.2, 161)
+
+    def set_variables(self, values: Mapping[str, float]) -> None:
+        self.values.update(values)
+
+    def solve(self) -> PortResponse:
+        length = self.values["L"]
+        fc = 2.4 * self.l0 / length
+        base = np.minimum(-0.5, -14 + 60 * ((self.f - fc) / fc) ** 2)
+        flip = 6 * math.sin(7 * length)
+        n1 = (-8 - flip) * np.exp(-(((self.f - 0.88 * fc) / 0.03) ** 2))
+        n2 = (-8 + flip) * np.exp(-(((self.f - 1.15 * fc) / 0.03) ** 2))
+        return PortResponse(self.f, base + n1 + n2)
+
+
+def test_band_goal_tunes_a_wideband_antenna() -> None:
+    tuner = ResonanceTuner(2.4, "L", target_db=-12, goal="band")
+    res = tuner.run(FakeWideband(), {"L": 24.0})
+    assert res.success, res.message
+    assert res.response.s11_at(2.4) <= -12
+    assert res.solves <= 4
+
+
+class FakeSteep:
+    """Resonance that moves as 1/L^3: scaling L by f/f0 overshoots further every time."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, float] = {}
+        self.f = np.linspace(0.5, 6.0, 1101)
+
+    def set_variables(self, values: Mapping[str, float]) -> None:
+        self.values.update(values)
+
+    def solve(self) -> PortResponse:
+        fr = 2.4 * (30.0 / self.values["L"]) ** 3
+        z = 50 / (1 + 1j * 30 * (self.f / fr - fr / self.f))
+        return PortResponse.from_zin(self.f, z)
+
+
+def test_secant_stops_length_oscillation() -> None:
+    tuner = ResonanceTuner(2.4, "L", target_db=-15, max_iter=12)
+    res = tuner.run(FakeSteep(), {"L": 33.0})
+    assert res.success, res.message
+    assert res.values["L"] == pytest.approx(30.0, rel=0.01)
+    lengths = [it.values["L"] for it in res.iterations]
+    assert max(lengths) <= 33.0 + 1e-9  # once bracketed, it never leaves the bracket

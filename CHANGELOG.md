@@ -20,8 +20,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   from the measured input resistance.
 - CLI commands `build`, `solve` and `tune`; each run writes the AEDT project, `run.log`,
   `result.json` and an S11 plot to its own folder.
+- Dipole, monopole and Yagi-Uda, in free space and printed on a substrate: parametric HFSS models
+  and tuners (resonant length; ground gap for the printed monopole, reflector spacing for the Yagi).
+- Tuner goal `band` for wideband antennas (S11 at f0, steered by the -10 dB band centre), and a
+  secant step that stops the resonant length from oscillating.
+- Solver errors quote the `[error]` lines AEDT wrote during the failed solve.
 
 ### Fixed
+- `--json` output is no longer mixed with PyAEDT's console messages.
 - Non-graphical sessions save the project before closing it, so solved results are kept.
 - AEDT installs found by folder scan or `aedt.root` now start: the session sets the installer
   variable PyAEDT looks for when it is missing.

@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
+from fakes import FakeData, FakeHfss
 
 from antenna_studio import registry, workflows
 from antenna_studio.config.settings import load_settings
@@ -18,67 +18,6 @@ from antenna_studio.solver.aedt import backend as backend_mod
 from antenna_studio.solver.aedt import compat, discovery, session
 from antenna_studio.solver.aedt.backend import AedtSolver
 from antenna_studio.solver.aedt.render import check_tunable, render
-
-
-class FakeData:
-    def __init__(self, f: np.ndarray, unit: str, s11: np.ndarray, z: np.ndarray, port: str = "P1") -> None:
-        self.primary_sweep = "Freq"
-        self.units_sweeps = {"Freq": unit}
-        self._d = {
-            f"dB(S({port},{port}))": s11,
-            f"re(Z({port},{port}))": z.real,
-            f"im(Z({port},{port}))": z.imag,
-        }
-        self._f = f
-
-    def get_expression_data(self, expression: str) -> tuple[np.ndarray, np.ndarray]:
-        return self._f, self._d[expression]
-
-
-class FakeHfss:
-    """Records calls; ``fail`` names a method that should report failure."""
-
-    def __init__(self, fail: str = "", data: list[Any] | None = None) -> None:
-        self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
-        self.vars: dict[str, str] = {}
-        self.fail = fail
-        self.data = list(data or [])
-        self.materials = SimpleNamespace(add_material=self._add_material)
-        self.modeler = SimpleNamespace(
-            model_units="",
-            create_box=self._rec("create_box"),
-            create_cylinder=self._rec("create_cylinder"),
-            create_polyline=self._rec("create_polyline"),
-            create_rectangle=self._rec("create_rectangle"),
-            create_air_region=self._rec("create_air_region", SimpleNamespace(name="Region")),
-        )
-        self.post = SimpleNamespace(get_solution_data=self._solution)
-
-    def _rec(self, name: str, ret: Any = True) -> Any:
-        def f(*args: Any, **kwargs: Any) -> Any:
-            self.calls.append((name, args, kwargs))
-            return False if self.fail == name else ret
-
-        return f
-
-    def _add_material(self, name: str) -> Any:
-        self.calls.append(("add_material", (name,), {}))
-        return SimpleNamespace(permittivity=None, dielectric_loss_tangent=None)
-
-    def _solution(self, **kwargs: Any) -> Any:
-        self.calls.append(("get_solution_data", (), kwargs))
-        return self.data.pop(0) if self.data else None
-
-    def __setitem__(self, k: str, v: str) -> None:
-        self.vars[k] = v
-
-    def __getattr__(self, name: str) -> Any:  # every other HFSS method
-        if name.startswith("_"):
-            raise AttributeError(name)
-        return self._rec(name)
-
-    def names(self) -> list[str]:
-        return [c[0] for c in self.calls]
 
 
 def _patch_model() -> Any:
@@ -302,3 +241,44 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     assert "HFSS build" in listing.output
     rows = {line.split()[0]: line for line in listing.output.splitlines()[2:]}
     assert "yes" in rows["patch"] and "yes" not in rows["horn"]
+
+
+def test_solver_error_quotes_aedt_errors(tmp_path: Path) -> None:
+    log = tmp_path / "batch.log"
+    log.write_text("[error] an old failure from an earlier solve\n", encoding="utf-8")
+
+    class Failing(FakeHfss):
+        def analyze_setup(self, *a: Any, **k: Any) -> bool:
+            with log.open("a", encoding="utf-8") as f:
+                f.write(
+                    "[info] meshing\n[error] Definition Mesh, process mesh3d : Unexpected internal software error.\n"
+                )
+            return False
+
+    with pytest.raises(SolverError) as e:
+        AedtSolver(Failing(), _patch_model(), batch_log=log).solve()
+    text = str(e.value)
+    assert "mesh3d" in text
+    assert "old failure" not in text  # only what this solve wrote
+
+
+def test_cli_json_output_stays_clean_when_pyaedt_prints(
+    fake_aedt: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from antenna_studio.cli.main import app
+
+    real_run = workflows.run
+
+    def noisy_run(*a: Any, **k: Any) -> Any:
+        print("PyAEDT INFO: chatter on stdout")
+        return real_run(*a, **k)
+
+    monkeypatch.setattr(workflows, "run", noisy_run)
+    out = CliRunner().invoke(
+        app,
+        ["solve", "patch", "--f0", "2.4GHz", "--substrate", "FR4", "--h", "1.6mm", "--out", str(tmp_path), "--json"],
+    )
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.stdout)["antenna"] == "patch"

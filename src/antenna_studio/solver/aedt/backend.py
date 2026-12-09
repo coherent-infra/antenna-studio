@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -24,10 +25,11 @@ _LOCK_HINT = (
 class AedtSolver:
     """Solves an already-drawn model and reads the first port's S11 and input impedance."""
 
-    def __init__(self, hfss: Any, model: Model, cores: int | None = None) -> None:
+    def __init__(self, hfss: Any, model: Model, cores: int | None = None, batch_log: Path | None = None) -> None:
         self.hfss = hfss
         self.model = model
         self.cores = cores
+        self.batch_log = batch_log  # AEDT's batch.log; its [error] lines explain a failed solve
         self.solves = 0
         port = model.ports[0].name
         self._s11 = f"dB(S({port},{port}))"
@@ -38,11 +40,32 @@ class AedtSolver:
         for name, value in values.items():
             self.hfss[name] = f"{value:.12g}{self.model.variable(name).unit}"
 
+    def _log_size(self) -> int:
+        try:
+            return self.batch_log.stat().st_size if self.batch_log else 0
+        except OSError:
+            return 0
+
+    def _new_errors(self, offset: int) -> list[str]:
+        """``[error]`` lines AEDT wrote to batch.log since ``offset``."""
+        if self.batch_log is None:
+            return []
+        try:
+            with self.batch_log.open("r", encoding="utf-8", errors="replace") as f:
+                f.seek(offset)
+                text = f.read()
+        except OSError:
+            return []
+        return [ln.strip() for ln in text.splitlines() if "[error]" in ln]
+
     def _analyze(self) -> None:
         self.solves += 1
+        offset = self._log_size()
         ok = self.hfss.analyze_setup(SETUP, cores=self.cores)
         if ok is False:
-            raise SolverError(f"HFSS reported an error while solving. {_LOCK_HINT}")
+            errors = self._new_errors(offset)
+            detail = "".join(f"\n  AEDT: {e}" for e in errors)
+            raise SolverError(f"HFSS reported an error while solving.{detail}\n{_LOCK_HINT}")
 
     def read(self) -> PortResponse | None:
         """Read the last solution, or None if HFSS has none (for example after an engine restart)."""

@@ -81,7 +81,14 @@ with known physics and will work unchanged with another backend.
 `tuning/resonance.py` scales the resonant length by f_res / f0 and moves the matching knob. For
 inset-fed patches it reads the input resistance at resonance and inverts the cavity model
 R(y) = R_edge cos²(πy/L) for the inset depth directly; knobs without a closed form are stepped.
-If the targets are not met, the best settings seen are restored and solved again.
+Narrowband antennas use the goal `resonance` (deepest dip within tolerance of f0); wideband ones
+use `band` (S11 at f0, steered by the centre of the -10 dB band), because their deepest dip can
+jump between several shallow minima. Once two solves bracket f0 the next length is interpolated
+between them, so the length cannot oscillate. If the targets are not met, the best settings seen
+are restored and solved again.
+
+Wire rods are drawn as 12-sided prisms: AEDT's mesher crashed on a Yagi with five true curved
+rods and meshed the faceted version without trouble.
 
 `workflows.py` runs `build`, `solve` and `tune`: each run has its own folder (AEDT project,
 `run.log`, `result.json`, `s11.png`), AEDT is started from that folder, and the project is saved

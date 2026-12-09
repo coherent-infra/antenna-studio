@@ -14,7 +14,7 @@ from typing import Any
 
 from antenna_studio.core import expr as ex
 from antenna_studio.core.errors import DesignInputError, SolverError
-from antenna_studio.core.geometry import BUILTIN_MATERIALS, Box, Cylinder, Model, Polygon, Rectangle
+from antenna_studio.core.geometry import BUILTIN_MATERIALS, Box, Circle, Cylinder, Model, Polygon, Sheet
 
 log = logging.getLogger(__name__)
 
@@ -63,17 +63,25 @@ def render(hfss: Any, model: Model) -> None:
             obj = hfss.modeler.create_box(_pt(s.origin), _pt(s.size), name=s.name, material=s.material)
         elif isinstance(s, Cylinder):
             obj = hfss.modeler.create_cylinder(
-                s.axis, _pt(s.origin), _e(s.radius), _e(s.height), name=s.name, material=s.material
+                s.axis,
+                _pt(s.origin),
+                _e(s.radius),
+                _e(s.height),
+                num_sides=s.segments,
+                name=s.name,
+                material=s.material,
             )
         elif isinstance(s, Polygon):
             obj = hfss.modeler.create_polyline(
                 [_pt(p) for p in s.points], cover_surface=True, close_surface=True, name=s.name
             )
+        elif isinstance(s, Circle):
+            obj = hfss.modeler.create_circle(s.plane, _pt(s.center), _e(s.radius), name=s.name)
         else:
             obj = hfss.modeler.create_rectangle(s.plane, _pt(s.origin), [_e(x) for x in s.size], name=s.name)
         if not obj:
             raise SolverError(f"HFSS could not create {type(s).__name__.lower()} {s.name!r}")
-        if isinstance(s, Polygon | Rectangle) and s.conductor:
+        if isinstance(s, Sheet) and s.conductor:
             sheets.append(s.name)
     if sheets and not hfss.assign_perfecte_to_sheets(sheets, name=PEC_SHEETS):
         raise SolverError("HFSS could not make the conductor sheets perfect electric conductors")

@@ -9,26 +9,21 @@ solver re-draws the patch, substrate and ground together.
 
 from __future__ import annotations
 
+from antenna_studio.antennas._common import resonant_plan, substrate_material
 from antenna_studio.constants import INSET_GAP_MM
 from antenna_studio.core.geometry import (
     Box,
     LumpedPort,
-    Material,
     Model,
     Polygon,
     Rectangle,
-    SolvePlan,
     Variable,
 )
 from antenna_studio.core.models import SubstrateSpec, SynthesisResult
 
 
-def material_name(sub: SubstrateSpec) -> str:
-    return f"sub_er{sub.er:g}_td{sub.tand:g}".replace(".", "p").replace("-", "m")
-
-
 def build_model(f0_ghz: float, sub: SubstrateSpec, d: SynthesisResult, name: str = "patch") -> Model:
-    mat = Material(material_name(sub), sub.er, sub.tand)
+    mat = substrate_material(sub)
     variables = (
         Variable("sub_h", sub.h_mm, description="substrate thickness"),
         Variable("patch_W", d["patch_W_mm"], description="patch width"),
@@ -80,6 +75,6 @@ def build_model(f0_ghz: float, sub: SubstrateSpec, d: SynthesisResult, name: str
             port_sheet,
         ),
         ports=(LumpedPort("P1", "PortSheet", (0, "-feed_len", 0), (0, "-feed_len", "sub_h")),),
-        plan=SolvePlan(f_adapt_ghz=f0_ghz, sweep_start_ghz=0.7 * f0_ghz, sweep_stop_ghz=1.3 * f0_ghz, sweep_points=131),
+        plan=resonant_plan(f0_ghz),
         notes=d.notes,
     )

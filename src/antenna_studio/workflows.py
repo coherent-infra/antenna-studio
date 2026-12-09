@@ -220,7 +220,7 @@ def run(
             render(hfss, model)
             session.save()
             if mode != "build":
-                solver = AedtSolver(hfss, model, cores=cores)
+                solver = AedtSolver(hfss, model, cores=cores, batch_log=ctx.out_dir / "batch.log")
                 if tuner is not None:
                     start = {k: model.variable(k).value for k in knobs}
                     result.tune = tuner.run(solver, start)

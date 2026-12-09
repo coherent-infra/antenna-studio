@@ -8,7 +8,8 @@ that explains every number. It runs as a desktop app, as a command-line tool for
 clusters, and as a Python library.
 
 > **Status: pre-alpha.** Synthesis works for all 17 antenna types. Building, solving and tuning
-> in HFSS work for the **patch** today; the other types follow. See the [roadmap](docs/roadmap.md).
+> in HFSS work today for the **patch, dipole, monopole and Yagi-Uda** (wire and printed); the
+> other types follow. See the [roadmap](docs/roadmap.md).
 
 ---
 
@@ -117,7 +118,8 @@ print(model.bounds())
 ```
 
 *Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
-`tune` for the patch (`antenna-studio list` shows which types build in HFSS). The other antenna
+`tune` for the patch, dipole, monopole and Yagi-Uda (`antenna-studio list` shows which types
+build in HFSS). The other antenna
 types, `tune-project`, reports and the desktop app are on the [roadmap](docs/roadmap.md).*
 
 ---
