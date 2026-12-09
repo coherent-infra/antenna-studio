@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps or command to reproduce
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `antenna-studio doctor`
+      description: AEDT version(s), edition, OS and Python version.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Run log (remove anything private)
+      render: text

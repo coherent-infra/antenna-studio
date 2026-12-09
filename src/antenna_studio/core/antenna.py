@@ -1,0 +1,96 @@
+"""The contract every antenna type implements.
+
+An antenna is one sub-package of :mod:`antenna_studio.antennas` (or a third-party package that
+registers through the ``antenna_studio.antennas`` entry point) exposing a module-level
+``definition`` instance of an :class:`AntennaDefinition` subclass.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from enum import Enum
+from typing import Any, ClassVar
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from antenna_studio.core.errors import DesignInputError, NotAvailableYetError
+from antenna_studio.core.models import DesignRequest, SubstrateSpec, SynthesisResult
+
+
+class Family(str, Enum):
+    MICROSTRIP = "microstrip"
+    WIRE = "wire and printed"
+    WIDEBAND = "wideband"
+    APERTURE = "aperture and slot"
+    TRAVELLING_WAVE = "travelling wave"
+
+
+class SubstrateUse(str, Enum):
+    REQUIRED = "required"  # printed antenna: must have a substrate
+    OPTIONAL = "optional"  # printed on a substrate, or built in free space
+    NONE = "none"  # all-metal antenna; a substrate is ignored
+
+
+class NoParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class AntennaDefinition(ABC):
+    """Metadata and behaviour of one antenna type."""
+
+    key: ClassVar[str]
+    label: ClassVar[str]
+    family: ClassVar[Family]
+    substrate_use: ClassVar[SubstrateUse]
+    ports: ClassVar[int] = 1
+    summary: ClassVar[str] = ""
+    f0_meaning: ClassVar[str] = "centre frequency"
+    Params: ClassVar[type[BaseModel]] = NoParams
+
+    # ---------------- inputs ----------------
+    def parse_params(self, req: DesignRequest) -> BaseModel:
+        try:
+            params = self.Params(**req.params)
+        except ValidationError as e:
+            msgs = "; ".join(f"{'.'.join(map(str, err['loc'])) or 'params'}: {err['msg']}" for err in e.errors())
+            raise DesignInputError(f"{self.label}: {msgs}") from None
+        self.validate(req, params)
+        return params
+
+    def validate(self, req: DesignRequest, params: Any) -> None:
+        """Cross-field checks (override when a parameter depends on f0)."""
+        if self.substrate_use is SubstrateUse.REQUIRED and req.substrate is None:
+            raise DesignInputError(f"{self.label} is printed: give a substrate and its thickness")
+
+    def request(self, **kwargs: Any) -> DesignRequest:
+        return DesignRequest.make(self.key, **kwargs)
+
+    # ---------------- synthesis ----------------
+    def synthesize(self, request: DesignRequest | None = None, /, **kwargs: Any) -> SynthesisResult:
+        """Starting dimensions. Pass a :class:`DesignRequest` or the keywords of ``DesignRequest.make``."""
+        req = request if request is not None else self.request(**kwargs)
+        params = self.parse_params(req)
+        notes: list[str] = []
+        sub = req.substrate
+        if self.substrate_use is SubstrateUse.NONE and sub is not None:
+            notes.append(f"{self.label} is an all-metal antenna: the substrate is ignored.")
+            sub = None
+        values = self._synthesize(req.f0_ghz, sub, params, notes)
+        return SynthesisResult(self.key, {k: float(v) for k, v in values.items()}, tuple(notes))
+
+    @abstractmethod
+    def _synthesize(self, f0_ghz: float, sub: SubstrateSpec | None, params: Any, notes: list[str]) -> dict[str, float]:
+        """Return the starting dimensions; append human-readable remarks to ``notes``."""
+
+    # ---------------- on the roadmap ----------------
+    def build(self, *args: Any, **kwargs: Any) -> Any:
+        raise NotAvailableYetError(f"building {self.label} in the solver is not available yet")
+
+    def tuner(self, *args: Any, **kwargs: Any) -> Any:
+        raise NotAvailableYetError(f"tuning {self.label} is not available yet")
+
+    def preview(self, *args: Any, **kwargs: Any) -> Any:
+        raise NotAvailableYetError(f"the {self.label} preview is not available yet")
+
+    def __repr__(self) -> str:
+        return f"<antenna {self.key!r} ({self.label})>"

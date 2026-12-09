@@ -1,0 +1,13 @@
+site_name: Antenna Studio
+repo_url: https://github.com/coherent-infra/antenna-studio
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy]
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Roadmap: roadmap.md
+  - Antennas: antennas/index.md
+  - Developer guide: dev/index.md
+plugins:
+  - search

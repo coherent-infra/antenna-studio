@@ -1,0 +1,114 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "antenna-studio"
+dynamic = ["version"]
+description = "Synthesise, build, tune and document antennas in Ansys HFSS from a frequency and a substrate."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Coherent Infrastructure Lab" }]
+keywords = ["antenna", "hfss", "aedt", "pyaedt", "electromagnetics", "rf", "microwave", "optimization"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Telecommunications Industry",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Physics",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pydantic>=2.6",
+  "pydantic-settings>=2.2",
+  "platformdirs>=4.0",
+  "typer>=0.12",
+  "jinja2>=3.1",
+  "numpy>=1.24",
+  "matplotlib>=3.7",
+  "psutil>=5.9",
+  "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+aedt = ["pyaedt>=0.18"]          # current API (ansys.aedt.core); pip picks the newest release for your Python
+aedt-2022r1 = ["pyaedt>=0.6,<0.9"]   # older API, only for AEDT 2022 R1 on Windows; do not combine with "aedt"
+gui = ["PySide6>=6.6"]
+ai = ["anthropic>=0.40", "keyring>=24"]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.25"]
+dev = [
+  "pytest>=8",
+  "pytest-cov>=5",
+  "hypothesis>=6.100",
+  "ruff==0.17.6",  # keep equal to the pre-commit rev
+  "mypy>=1.10",
+  "pre-commit>=3.7",
+]
+
+[project.scripts]
+antenna-studio = "antenna_studio.cli.main:main"
+
+[project.gui-scripts]
+antenna-studio-gui = "antenna_studio.gui.app:main"
+
+[project.entry-points."antenna_studio.antennas"]
+# third-party antenna packages register here, e.g.
+# my_antenna = "my_package.my_antenna:definition"
+
+[project.urls]
+Homepage = "https://github.com/coherent-infra/antenna-studio"
+Documentation = "https://coherent-infra.github.io/antenna-studio"
+Issues = "https://github.com/coherent-infra/antenna-studio/issues"
+Changelog = "https://github.com/coherent-infra/antenna-studio/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/antenna_studio/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/antenna_studio"]
+
+[tool.hatch.build.targets.sdist]
+# allow-list: only these paths are published in the source distribution
+only-include = ["src", "tests", "docs", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PT", "N"]
+# Greek letters and symbols are normal in physics docstrings and comments.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# Design equations keep textbook notation (W, L, R_edge, G0 ...) so they can be checked against the source.
+"src/antenna_studio/antennas/*/synthesis.py" = ["N802", "N803", "N806"]
+"src/antenna_studio/core/transmission_lines.py" = ["N806"]
+# Antenna metadata is declared as ClassVar on the base class.
+"src/antenna_studio/antennas/*/__init__.py" = ["RUF012"]
+"tests/**" = ["PT018", "N803", "N806"]
+
+[tool.mypy]
+python_version = "3.10"
+plugins = ["pydantic.mypy"]
+packages = ["antenna_studio"]
+mypy_path = "src"
+strict_optional = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not aedt'"
+markers = ["aedt: needs a licensed Ansys Electronics Desktop installation"]

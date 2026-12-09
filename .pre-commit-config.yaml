@@ -1,0 +1,30 @@
+# Install once per clone:  pre-commit install
+repos:
+  # --- publishing safety -------------------------------------------------------
+  - repo: local
+    hooks:
+      - id: forbid-personal-paths
+        name: forbid personal file-system paths in committed text
+        language: pygrep
+        entry: '(?i)([a-z]:[\\/]+users[\\/]+[^\\/\s"'']+|/home/[^/\s"'']+/|/Users/[^/\s"'']+/)'
+        types: [text]
+        exclude: ^\.pre-commit-config\.yaml$
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format

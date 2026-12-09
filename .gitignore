@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+site/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+
+# AEDT / HFSS projects and solver output
+*.aedt
+*.aedtz
+*.aedtresults/
+*.aedt.lock
+*.aedt.auto
+*.asol
+*.asol_priv
+*.semaphore
+*.aedb/
+pyaedt*.log
+batchinfo.*
+batch.log
+
+# App outputs
+reports/
+runs/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~

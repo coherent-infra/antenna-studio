@@ -1,0 +1,1 @@
+"""Material and hardware catalogues."""

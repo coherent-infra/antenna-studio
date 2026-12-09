@@ -1,0 +1,16 @@
+name: New antenna type
+description: Propose an antenna to add
+labels: [antenna]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Antenna
+  - type: textarea
+    id: refs
+    attributes:
+      label: Design equations and references
+  - type: textarea
+    id: targets
+    attributes:
+      label: What should the tuner optimise (targets, variables)?
