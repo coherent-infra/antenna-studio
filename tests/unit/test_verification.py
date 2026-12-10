@@ -40,4 +40,4 @@ def test_variants_follow_the_request() -> None:
     assert dipole.variant(dipole.request(f0=2.4, substrate="FR4", h=1.6)) == "dipole-printed"
     array = registry.get("patch_array")
     assert array.variant(array.request(f0=2.4, substrate="FR4", h=1.6, n_elements=2)) == "patch_array-1x2"
-    assert registry.get("horn").variants() == ()
+    assert registry.get("uslot_patch").variants() == ()  # not buildable yet

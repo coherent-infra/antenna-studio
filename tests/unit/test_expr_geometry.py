@@ -155,7 +155,7 @@ def test_patch_model_matches_synthesis_and_layout() -> None:
     assert m.materials[0].er == pytest.approx(4.4)
     assert m.plan.sweep_start_ghz == pytest.approx(0.7 * 2.4)
     assert patch.can_build
-    assert not registry.get("horn").can_build
+    assert not registry.get("uslot_patch").can_build
 
 
 def test_patch_model_keeps_a_valid_inset_when_synthesis_gives_none() -> None:

@@ -43,6 +43,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   for at least 90% power transfer; the reconfigurable patch's switch is a lumped R || C sheet
   whose values are model variables, and its tuner sets the OFF state for f0 and the extension
   for the ON state. Models can hold lumped RLC elements, and the HFSS solver reads S21.
+- LPDA, pyramidal horn and axial-mode helix: HFSS models and tuners. The LPDA is scaled from a
+  fixed apex so its lower -10 dB edge sits at f0; the horn's flare is re-synthesized until the
+  simulated peak gain is within 0.5 dB of the target, then its length is searched for the match;
+  the helix is scaled for frequency, then its first-turn height is searched for the match and its
+  pitch for the boresight axial ratio. Models can hold wires along a path (round cross-section),
+  wave ports, and united groups of PEC solids.
 - Model validation rejects variable names HFSS predefines (such as `g0`), and plain numbers added
   to a length in an expression, which HFSS reads in metres.
 - HFSS verification status per antenna variant (`antenna-studio list`, run logs, `result.json`,

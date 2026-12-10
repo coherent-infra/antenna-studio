@@ -200,7 +200,7 @@ def test_run_refuses_unbuildable_antenna_and_bad_mode(fake_aedt: dict[str, Any],
 
     settings = load_settings(None, projects={"dir": tmp_path})
     with pytest.raises(NotAvailableYetError):
-        workflows.run(registry.get("horn").request(f0=10), settings)
+        workflows.run(registry.get("uslot_patch").request(f0=5.8, substrate="FR4", h=1.6), settings)
     with pytest.raises(ValueError, match="mode"):
         workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="x")
 
@@ -234,7 +234,9 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     assert text.exit_code == 0, text.output
     assert "targets met" in text.output and "patch_L" in text.output
 
-    bad = runner.invoke(app, ["tune", "horn", "--f0", "10GHz", "--out", str(tmp_path)])
+    bad = runner.invoke(
+        app, ["tune", "uslot_patch", "--f0", "5.8GHz", "--substrate", "FR4", "--h", "1.6mm", "--out", str(tmp_path)]
+    )
     assert bad.exit_code == 1 and "not available yet" in bad.output
 
     listing = runner.invoke(app, ["list"])
@@ -242,7 +244,7 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     rows = {line.split()[0]: line.split() for line in listing.output.splitlines()[2:] if line.strip()}
     assert "verified" in rows["patch"]
     assert "unverified" in rows["vivaldi"]
-    assert "verified" not in rows["horn"] and "unverified" not in rows["horn"]
+    assert "verified" not in rows["uslot_patch"] and "unverified" not in rows["uslot_patch"]
 
 
 def test_solver_error_quotes_aedt_errors(tmp_path: Path) -> None:

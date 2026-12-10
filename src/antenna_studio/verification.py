@@ -105,6 +105,26 @@ RECORDS: dict[str, Verification] = {
             "(S11 -10.1 dB), ON 1.902 GHz (S11 -10.9 dB)",
         ),
         Verification(
+            "lpda",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-10: 1-2 GHz; 2 solves, 92% of the band below -10 dB from 0.90 GHz, "
+            "worst in-band point -6.1 dB",
+        ),
+        Verification(
+            "horn",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-10: 10 GHz, WR-90, 15 dBi target; 2 solves, peak gain 15.37 dBi, "
+            "S11 -20.3 dB at f0",
+        ),
+        Verification(
+            "helix",
+            "unverified",
+            "builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): at 2.4 GHz with 6 turns the S11 "
+            "minimum is at 2.39 GHz and the boresight axial ratio 1.5-1.9 dB, but the best S11 near f0 stays "
+            "at -7.3 to -7.7 dB (target -10 dB): a plain helix is about 140 ohm, which the first-turn height "
+            "alone cannot bring to 50 ohm. It needs a matching section (see the roadmap).",
+        ),
+        Verification(
             "ebg_patch",
             "verified",
             f"{_STUDENT}: FR4 1.6 mm, 2.4 GHz; 7 solves, 2.403 GHz, S11 -17.7 dB, peak gain 3.50 -> 3.72 dBi",

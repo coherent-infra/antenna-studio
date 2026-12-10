@@ -3,7 +3,7 @@
 | Milestone | Scope | Status |
 |---|---|---|
 | **Foundations** | Package layout, closed-form synthesis for all 17 antenna types, substrate and waveguide catalogues, AEDT discovery and PyAEDT adapter, CLI `doctor` / `list` / `substrates` / `synth` | done |
-| **Build and tune** | Parametric HFSS models for every antenna, antenna-specific tuners, background job runner, CLI `build` / `tune` / `tune-project` | in progress: model layer, HFSS drawing and solving, `build` / `solve` / `tune`; patch, CP patch, patch array, MIMO, EBG patch, reconfigurable patch, rectenna, dipole, monopole, Yagi-Uda and slot done; Vivaldi and BSFA built, tuning but not yet meeting their targets; LPDA, horn and helix next |
+| **Build and tune** | Parametric HFSS models for every antenna, antenna-specific tuners, background job runner, CLI `build` / `tune` / `tune-project` | in progress: model layer, HFSS drawing and solving, `build` / `solve` / `tune`; every type but the U-slot patch builds and tunes; Vivaldi, BSFA and helix tune but do not yet meet their targets; background job runner and `tune-project` next |
 | **Reports and custom designs** | HTML / Markdown design reports, JSON specification for custom antennas, optional AI design assistant | planned |
 | **Desktop app** | PySide6 app: designer, project tuner, assistant, live job console, settings | planned |
 | **1.0** | PyPI release, Windows installer, documentation site, finite-conductivity and dispersive-material options | planned |
@@ -15,7 +15,9 @@ built. The Vivaldi tunes but its synthesized flare is too small for FR4: even at
 band starts near 3 GHz for a 2.4 GHz design, and larger boards exceed the Ansys Student mesh
 limit, so the synthesis needs a wider flare (or a full licence to confirm). The BSFA's stubs
 place the notch correctly, but the UWB band around it is not matched yet; the half-disc and
-ground need their own tuning. The CP patch's match is -10 to -13 dB; a reactance-cancelling feed
+ground need their own tuning. The helix reaches its frequency and axial ratio but not the match (about -7.5 dB): a plain helix
+is about 140 ohm, so it needs a matching section, such as a tapered first turn or a quarter-wave
+strip at the feed. The CP patch's match is -10 to -13 dB; a reactance-cancelling feed
 would improve it. Variants that build but are not yet confirmed in HFSS are listed on the [HFSS verification](verification.md)
 page.
 

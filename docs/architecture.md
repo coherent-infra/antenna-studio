@@ -109,6 +109,14 @@ rectenna (input impedance at f0 brought to the rectifier's conjugate) and the sw
 (OFF state for f0, then the extension for the ON state; the switch is a lumped R || C whose
 values are model variables, so a state change is one variable change).
 
+`tuning/aperture.py` tunes the horn (the flare re-synthesized for a design gain until the
+simulated peak gain meets the target, then the flare length for the match) and the helix (size
+for frequency, first-turn height for the match, pitch for the boresight axial ratio). The horn
+is fed by a wave port at the back of its waveguide, closed behind by a PEC plug; S11 is
+referenced to the TE10 mode's own impedance. Models whose ports must not move are drawn from
+the feed point outwards (the LPDA from its apex, the helix from its feed riser), so the size
+scale can be tuned.
+
 Model expressions follow HFSS: a plain number inside an expression that also has a length
 variable is read in metres by HFSS, so offsets are model variables, and model validation
 rejects plain offsets and the names HFSS predefines.

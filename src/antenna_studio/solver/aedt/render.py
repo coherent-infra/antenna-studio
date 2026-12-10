@@ -14,7 +14,17 @@ from typing import Any
 
 from antenna_studio.core import expr as ex
 from antenna_studio.core.errors import DesignInputError, SolverError
-from antenna_studio.core.geometry import BUILTIN_MATERIALS, Box, Circle, Cylinder, Model, Polygon, Sheet
+from antenna_studio.core.geometry import (
+    BUILTIN_MATERIALS,
+    Box,
+    Circle,
+    Cylinder,
+    Model,
+    Polygon,
+    Sheet,
+    WavePort,
+    WirePath,
+)
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +100,15 @@ def render(hfss: Any, model: Model) -> None:
             )
             if obj and s.holes:
                 _cut_holes(hfss, s)
+        elif isinstance(s, WirePath):
+            obj = hfss.modeler.create_polyline(
+                [_pt(p) for p in s.points],
+                name=s.name,
+                material="pec",
+                xsection_type="Circle",
+                xsection_width=f"2*({_e(s.radius)})",
+                xsection_num_seg=s.segments,
+            )
         elif isinstance(s, Circle):
             obj = hfss.modeler.create_circle(s.plane, _pt(s.center), _e(s.radius), name=s.name)
         else:
@@ -109,7 +128,11 @@ def render(hfss: Any, model: Model) -> None:
     values = model.values()
     for p in model.ports:
         line = [[ex.evaluate(e, values) for e in p.start], [ex.evaluate(e, values) for e in p.end]]
-        if not hfss.lumped_port(p.sheet, integration_line=line, impedance=p.impedance_ohm, name=p.name):
+        if isinstance(p, WavePort):
+            ok = hfss.wave_port(p.sheet, integration_line=line, modes=1, name=p.name, renormalize=False)
+        else:
+            ok = hfss.lumped_port(p.sheet, integration_line=line, impedance=p.impedance_ohm, name=p.name)
+        if not ok:
             raise SolverError(f"HFSS could not create port {p.name!r}")
 
     for r in model.rlcs:

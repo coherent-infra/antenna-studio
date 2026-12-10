@@ -54,7 +54,7 @@ def test_model_is_valid_drawable_and_tunable(key: str, kw: dict[str, Any], f0: f
         assert lo <= model.values()[match.var] <= hi, "the starting match value is inside its bounds"
     h = FakeHfss()
     render(h, model)
-    assert "lumped_port" in h.names()
+    assert {"lumped_port", "wave_port"} & set(h.names())
     lo, hi = model.bounds()
     lam = 299.792458 / f0
     assert 0.2 * lam < max(hi[i] - lo[i] for i in range(3)) < 3 * lam  # a resonant antenna is about lambda/2 long

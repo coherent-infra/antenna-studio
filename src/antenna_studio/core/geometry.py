@@ -107,7 +107,17 @@ class Circle:
     conductor: bool = True
 
 
-Shape = Box | Cylinder | Polygon | Rectangle | Circle
+@dataclass(frozen=True)
+class WirePath:
+    """A round perfect-conductor wire of ``radius`` along the polyline ``points`` (a helix, say)."""
+
+    name: str
+    points: tuple[Point, ...]
+    radius: Expr
+    segments: int = 8  # sides of the wire's cross-section
+
+
+Shape = Box | Cylinder | Polygon | Rectangle | Circle | WirePath
 Sheet = Polygon | Rectangle | Circle
 
 
@@ -120,6 +130,22 @@ class LumpedPort:
     start: Point
     end: Point
     impedance_ohm: float = 50.0
+
+
+@dataclass(frozen=True)
+class WavePort:
+    """A one-mode wave port on sheet ``sheet`` (a waveguide cross-section); the integration line
+    runs ``start`` -> ``end`` along the mode's E field. S11 is referenced to the mode's own
+    impedance (no renormalisation to 50 ohm). The sheet must have solve-inside objects on one
+    side only: close the guide behind it with a PEC box."""
+
+    name: str
+    sheet: str
+    start: Point
+    end: Point
+
+
+Port = LumpedPort | WavePort
 
 
 @dataclass(frozen=True)
@@ -169,13 +195,13 @@ class Model:
     name: str
     variables: tuple[Variable, ...]
     shapes: tuple[Shape, ...]
-    ports: tuple[LumpedPort, ...]
+    ports: tuple[Port, ...]
     plan: SolvePlan
     materials: tuple[Material, ...] = ()
     notes: tuple[str, ...] = field(default=())
     # groups of touching conductor sheets united into one (named after the group's first sheet),
     # so a feed network is one clean conductor rather than overlapping pieces
-    merge: tuple[tuple[str, ...], ...] = ()
+    merge: tuple[tuple[str, ...], ...] = ()  # conductor sheets, or PEC solids, united into one object
     rlcs: tuple[LumpedRLC, ...] = ()
 
     # ---------------------------------------------------------- variables
@@ -214,6 +240,10 @@ class Model:
 
         if isinstance(shape, Polygon):
             return [p(pt) for pt in shape.points]
+        if isinstance(shape, WirePath):
+            r = ex.evaluate(shape.radius, vals)
+            pts = [p(pt) for pt in shape.points]
+            return [(x - r, y - r, z - r) for x, y, z in pts] + [(x + r, y + r, z + r) for x, y, z in pts]
         if isinstance(shape, Box):
             o, s = p(shape.origin), p(shape.size)
             return [o, (o[0] + s[0], o[1] + s[1], o[2] + s[2])]
@@ -259,6 +289,10 @@ class Model:
             if isinstance(s, Polygon):
                 for pt in (p for outline in (s.points, *s.holes) for p in outline):
                     yield from ((s.name, e) for e in pt)
+            elif isinstance(s, WirePath):
+                for pt in s.points:
+                    yield from ((s.name, e) for e in pt)
+                yield (s.name, s.radius)
             elif isinstance(s, Rectangle | Box):
                 yield from ((s.name, e) for e in (*s.origin, *s.size))
             elif isinstance(s, Circle):
@@ -303,9 +337,13 @@ class Model:
         merged = [n for group in self.merge for n in group]
         if len(set(merged)) != len(merged):
             raise DesignInputError(f"{self.name}: a sheet is in more than one merge group")
+        pec_solids = {s.name for s in self.shapes if isinstance(s, Box | Cylinder) and s.material == PEC}
         for group in self.merge:
-            if len(group) < 2 or not set(group) <= conductors:
-                raise DesignInputError(f"{self.name}: merge group {group} must name two or more conductor sheets")
+            if len(group) < 2 or not (set(group) <= conductors or set(group) <= pec_solids):
+                raise DesignInputError(
+                    f"{self.name}: merge group {group} must name two or more conductor sheets, "
+                    "or two or more PEC solids"
+                )
         for s in self.shapes:
             if isinstance(s, Polygon) and any(len(h) < 3 for h in s.holes):
                 raise DesignInputError(f"{self.name}: polygon {s.name!r} has a hole with fewer than 3 points")
