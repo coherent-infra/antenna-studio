@@ -16,6 +16,10 @@ FONT_FAMILY = "Poppins"
 _WEB_WEIGHTS = (400, 500, 600)
 
 
+def icons_dir() -> Path:
+    return Path(str(files("antenna_studio") / "assets" / "icons"))
+
+
 def fonts_dir() -> Path:
     return Path(str(files("antenna_studio") / "assets" / "fonts"))
 
@@ -40,4 +44,13 @@ def register_matplotlib() -> str:
 
     for ttf in sorted(fonts_dir().glob("Poppins-*.ttf")):
         font_manager.fontManager.addfont(str(ttf))
+    return FONT_FAMILY
+
+
+def register_qt() -> str:
+    """Load the bundled Poppins faces into Qt (a QApplication must exist); returns the family name."""
+    from PySide6.QtGui import QFontDatabase
+
+    for ttf in sorted(fonts_dir().glob("Poppins-*.ttf")):
+        QFontDatabase.addApplicationFont(str(ttf))
     return FONT_FAMILY

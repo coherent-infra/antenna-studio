@@ -11,6 +11,7 @@ antenna-studio tune-project  tune the variables of your own HFSS project (on a c
 antenna-studio report DIR    write a run folder's design report again (HTML and Markdown)
 antenna-studio spec ...      custom antennas: `spec check FILE`, `spec example`; then build/solve/tune FILE.json
 antenna-studio assistant     talk through a design with an AI model (optional "ai" extra)
+antenna-studio gui           the desktop app (optional "gui" extra)
 """
 
 from __future__ import annotations
@@ -698,6 +699,14 @@ def assistant_forget_key_cmd(provider: ProviderOpt = None, config: ConfigOpt = N
     except AntennaStudioError as e:
         raise _fail(str(e)) from None
     typer.echo("Removed." if removed else "No key was saved for that provider.")
+
+
+@app.command("gui")
+def gui_cmd() -> None:
+    """Open the desktop app (needs the "gui" extra)."""
+    from antenna_studio.gui.app import main as gui_main
+
+    gui_main()
 
 
 @app.command("report")

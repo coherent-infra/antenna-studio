@@ -1,0 +1,86 @@
+"""The main window: a sidebar of pages, the pages, and a status bar naming the AEDT installation."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QHBoxLayout,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+import antenna_studio
+from antenna_studio.gui.pages.design import DesignPage
+from antenna_studio.gui.pages.runs import RunsPage
+from antenna_studio.gui.pages.settings import SettingsPage
+from antenna_studio.gui.widgets import JobBridge, label
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, config_file: Path | None = None) -> None:
+        super().__init__()
+        self.setWindowTitle("Antenna Studio")
+        self.resize(1280, 820)
+        self.bridge = JobBridge(parent=self)
+        self.design = DesignPage(self.bridge)
+        self.runs = RunsPage()
+        self.settings = SettingsPage(config_file)
+
+        root = QWidget()
+        lay = QHBoxLayout(root)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        sidebar = QWidget()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(196)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(0, 0, 0, 12)
+        side.setSpacing(2)
+        side.addWidget(label("Antenna Studio", "brand", wrap=False))
+        side.addWidget(label(f"Version {antenna_studio.__version__}", "brandSub", wrap=False))
+        self.stack = QStackedWidget()
+        self.nav = QButtonGroup(self)
+        self.nav.setExclusive(True)
+        for i, (name, page) in enumerate((("Design", self.design), ("Runs", self.runs), ("Settings", self.settings))):
+            btn = QPushButton(name)
+            btn.setObjectName("nav")
+            btn.setCheckable(True)
+            btn.clicked.connect(lambda _=False, n=i: self.stack.setCurrentIndex(n))
+            self.nav.addButton(btn, i)
+            side.addWidget(btn)
+            self.stack.addWidget(page)
+        side.addStretch(1)
+        lay.addWidget(sidebar)
+        lay.addWidget(self.stack, 1)
+        self.setCentralWidget(root)
+        self.nav.button(0).setChecked(True)
+        self.stack.currentChanged.connect(lambda i: self.nav.button(i).setChecked(True))
+        self.statusBar().showMessage(self._aedt_status())
+
+    def _aedt_status(self) -> str:
+        from antenna_studio.config.settings import load_settings
+        from antenna_studio.core.errors import AntennaStudioError
+        from antenna_studio.solver.aedt import discovery
+
+        s = load_settings()
+        try:
+            inst = discovery.select_install(
+                discovery.find_installs(explicit_root=s.aedt.root), s.aedt.version, s.aedt.student
+            )
+        except AntennaStudioError as e:
+            return f"AEDT: {e}"
+        edition = " Student" if inst.student and "student" not in inst.release.lower() else ""
+        return f"AEDT {inst.release}{edition} · {inst.root}"
+
+    def closeEvent(self, event: Any) -> None:  # noqa: N802 (Qt's name)
+        self.bridge.shutdown()  # cancel a running job; AEDT closes cleanly between solves
+        super().closeEvent(event)
+
+
+__all__ = ["MainWindow"]

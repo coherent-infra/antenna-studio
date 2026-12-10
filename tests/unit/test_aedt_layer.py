@@ -271,3 +271,9 @@ def test_failure_to_start_aedt_is_a_solver_error(monkeypatch: pytest.MonkeyPatch
     )
     with pytest.raises(SolverError, match="could not start AEDT 2025 R2 Student"):
         s.open("p", "d")
+    with pytest.raises(SolverError) as e:
+        s.open("p", "d")
+    assert "earlier run is still open" not in str(e.value)  # nothing else was running
+    monkeypatch.setattr("antenna_studio.solver.aedt.session.running_aedt_pids", lambda: [4242])
+    with pytest.raises(SolverError, match="An AEDT from an earlier run is still open: close its window"):
+        s.open("p", "d")

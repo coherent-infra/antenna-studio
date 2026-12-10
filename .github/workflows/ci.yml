@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --extra dev --extra ai
+      - run: uv sync --extra dev --extra ai --extra gui
       # publishing safety (private paths, personal paths, keys), lint and format
       - run: uv run pre-commit run --all-files --show-diff-on-failure
       - run: uv run mypy
@@ -28,5 +28,6 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --extra dev --extra ai
+      # the desktop app's tests run on Windows (Qt's offscreen mode needs no extra system packages there)
+      - run: uv sync --extra dev --extra ai ${{ matrix.os == 'windows-latest' && '--extra gui' || '' }}
       - run: uv run pytest --cov=antenna_studio

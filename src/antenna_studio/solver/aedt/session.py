@@ -97,7 +97,14 @@ class AedtSession:
         try:
             self.hfss = cls(**kwargs)
         except Exception as e:  # PyAEDT raises many types; report one clear error
-            raise SolverError(f"could not start AEDT {self.install.release} at {self.install.root}: {e}") from e
+            hint = (
+                " An AEDT from an earlier run is still open: close its window (or end it in Task Manager) and try "
+                "again. The Student edition runs one AEDT at a time; set aedt.non_graphical to have runs close AEDT "
+                "when they finish."
+                if busy
+                else ""
+            )
+            raise SolverError(f"could not start AEDT {self.install.release} at {self.install.root}: {e}.{hint}") from e
         return self.hfss
 
     def attach_active(self) -> Any:

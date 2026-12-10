@@ -84,8 +84,14 @@ antenna-studio doctor
 **Desktop app**
 
 ```bash
+pip install "antenna-studio[gui]"
 antenna-studio gui
 ```
+
+Choose an antenna, its frequency, board and parameters; the starting dimensions and a drawing of
+the geometry update as you type. Build, Solve and Tune run in the background with a live log and
+can be cancelled; the result links to the design report. Runs lists every run folder, and Settings
+chooses the AEDT installation, the projects folder and the assistant's provider.
 
 **Command line**
 
@@ -143,7 +149,8 @@ print(model.bounds())
 
 *Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
 `tune` for all 17 types (`antenna-studio list` shows which build in HFSS and which are
-verified), and `tune-project`. Reports and the desktop app are on the [roadmap](docs/roadmap.md).*
+verified), `tune-project`, custom antennas, design reports, the AI assistant, and the desktop app's
+Design, Runs and Settings pages. What comes next is on the [roadmap](docs/roadmap.md).*
 
 ---
 
@@ -201,7 +208,7 @@ src/antenna_studio/
   solver/        solver interface; aedt/: discovery, PyAEDT adapter, session, drawing, solving
   workflows.py   build / solve / tune / tune-project runs with their own folder, log and results
   config/        settings (TOML + environment) and per-OS folders
-  cli/  gui/     command-line interface; desktop app (planned)
+  cli/  gui/     command-line interface; desktop app (PySide6)
 tests/           unit tests (no solver needed) and reference data
 docs/            architecture, roadmap, per-antenna theory
 ```

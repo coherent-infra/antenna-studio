@@ -91,3 +91,30 @@ def load_settings(config_file: Path | None = None, **overrides: Any) -> Settings
         return Settings(**overrides)
     finally:
         _CONFIG_PATH.reset(token)
+
+
+def _toml_value(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int | float):
+        return repr(v)
+    text = str(v).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{text}"'
+
+
+def save_settings(settings: Settings, config_file: Path | None = None) -> Path:
+    """Write ``settings`` to ``config.toml`` (the per-user one by default). Unset values are left out,
+    so they keep following the defaults."""
+    path = config_file if config_file is not None else paths.config_file()
+    lines = ["# Antenna Studio settings (see README: Configuration)"]
+    for section, model in settings:
+        if not isinstance(model, BaseModel):
+            continue
+        items = [(k, v) for k, v in model.model_dump().items() if v is not None]
+        if not items:
+            continue
+        lines += ["", f"[{section}]"]
+        lines += [f"{k} = {_toml_value(v)}" for k, v in items]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

@@ -90,6 +90,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   `[assistant]` in the settings); `assistant providers` lists them. Keys are kept per provider in
   the system keychain (`assistant set-key --provider ...`) or read from the provider's environment
   variable.
+- Desktop app (`antenna-studio gui`, the `gui` extra): Design page with a form for every antenna
+  type, a live preview of the starting dimensions and geometry, and Build / Solve / Tune in the
+  background with a live log, solve counter and cancel; Runs page listing every run folder with
+  its result and report; Settings page for the AEDT installation, projects folder and the AI
+  assistant's provider and key, saved to `config.toml`.
 - Every tuner states its requirements as data (`checks()`), shown as the report's requirements
   table and stored in `result.json`.
 
