@@ -31,14 +31,27 @@ class AedtSolver:
         self.cores = cores
         self.batch_log = batch_log  # AEDT's batch.log; its [error] lines explain a failed solve
         self.solves = 0
-        port = model.ports[0].name
-        self._s11 = f"dB(S({port},{port}))"
-        self._zre = f"re(Z({port},{port}))"
-        self._zim = f"im(Z({port},{port}))"
+        self.setup, self.sweep = SETUP, SWEEP
+        self.port = model.ports[0].name
+
+    @property
+    def _s11(self) -> str:
+        return f"dB(S({self.port},{self.port}))"
+
+    @property
+    def _zre(self) -> str:
+        return f"re(Z({self.port},{self.port}))"
+
+    @property
+    def _zim(self) -> str:
+        return f"im(Z({self.port},{self.port}))"
+
+    def unit(self, name: str) -> str:
+        return self.model.variable(name).unit
 
     def set_variables(self, values: Mapping[str, float]) -> None:
         for name, value in values.items():
-            self.hfss[name] = f"{value:.12g}{self.model.variable(name).unit}"
+            self.hfss[name] = f"{value:.12g}{self.unit(name)}"
 
     def _log_size(self) -> int:
         try:
@@ -61,7 +74,7 @@ class AedtSolver:
     def _analyze(self) -> None:
         self.solves += 1
         offset = self._log_size()
-        ok = self.hfss.analyze_setup(SETUP, cores=self.cores)
+        ok = self.hfss.analyze_setup(self.setup, cores=self.cores)
         if ok is False:
             errors = self._new_errors(offset)
             detail = "".join(f"\n  AEDT: {e}" for e in errors)
@@ -75,7 +88,7 @@ class AedtSolver:
     def read(self) -> PortResponse | None:
         """Read the last solution, or None if HFSS has none (for example after an engine restart)."""
         data = self.hfss.post.get_solution_data(
-            expressions=[self._s11, self._zre, self._zim], setup_sweep_name=f"{SETUP} : {SWEEP}"
+            expressions=[self._s11, self._zre, self._zim], setup_sweep_name=f"{self.setup} : {self.sweep}"
         )
         if not data:
             return None
@@ -98,7 +111,7 @@ class AedtSolver:
         try:
             data = self.hfss.post.get_solution_data(
                 expressions=[expr],
-                setup_sweep_name=f"{SETUP} : LastAdaptive",
+                setup_sweep_name=f"{self.setup} : LastAdaptive",
                 report_category="Far Fields",
                 context=SPHERE,
                 primary_sweep_variable="Theta",
@@ -120,7 +133,7 @@ class AedtSolver:
             return None
         a, b = self.model.ports[1].name, self.model.ports[0].name
         expr = f"dB(S({a},{b}))"
-        data = self.hfss.post.get_solution_data(expressions=[expr], setup_sweep_name=f"{SETUP} : {SWEEP}")
+        data = self.hfss.post.get_solution_data(expressions=[expr], setup_sweep_name=f"{self.setup} : {self.sweep}")
         if not data:
             return None
         f, s21 = data.get_expression_data(expr)
@@ -143,7 +156,7 @@ class AedtSolver:
             for comp in ("rETheta", "rEPhi"):
                 data = self.hfss.post.get_solution_data(
                     expressions=[comp],
-                    setup_sweep_name=f"{SETUP} : {SWEEP}",
+                    setup_sweep_name=f"{self.setup} : {self.sweep}",
                     report_category="Far Fields",
                     context=SPHERE,
                     primary_sweep_variable="Freq",
@@ -178,3 +191,72 @@ class AedtSolver:
             raise SolverError(f"HFSS solved but returned no S11 data. {_LOCK_HINT}")
         self.hfss.save_project()  # a crash later must not lose this solution
         return resp
+
+
+class ProjectSolver(AedtSolver):
+    """Solves a design from a user's own project: its setup, our sweep, the chosen port, and the
+    units each tuned variable had in the project."""
+
+    def __init__(
+        self,
+        hfss: Any,
+        setup: str,
+        sweep: str,
+        port: str,
+        units: Mapping[str, str],
+        cores: int | None = None,
+        batch_log: Path | None = None,
+    ) -> None:
+        self.hfss = hfss
+        self.cores = cores
+        self.batch_log = batch_log
+        self.solves = 0
+        self.setup, self.sweep, self.port = setup, sweep, port
+        self.units = dict(units)
+        self._port_found = False
+
+    def port_candidates(self) -> list[str]:
+        """The requested port first, then the design's excitations (``P1`` and ``P1:1``), then common names."""
+        out = [self.port] if self.port else []
+        try:
+            excitations = [str(e) for e in (self.hfss.excitations or [])]
+        except Exception:  # an older or partial design: fall back to the common names
+            excitations = []
+        for e in excitations:
+            for c in (e, e.split(":")[0], f"{e}:1"):
+                if c not in out:
+                    out.append(c)
+        for c in ("1", "Port1", "1:1", "Port1:1"):
+            if c not in out:
+                out.append(c)
+        return out
+
+    def read(self) -> PortResponse | None:
+        if self._port_found:
+            return super().read()
+        for c in self.port_candidates():
+            self.port = c
+            try:
+                r = super().read()
+            except Exception:  # PyAEDT raises when the expression names no excitation
+                r = None
+            if r is not None and len(r.f_ghz) > 2:
+                self._port_found = True
+                log.info("reading S11 of port %s from %s : %s", c, self.setup, self.sweep)
+                return r
+        raise SolverError(
+            "could not read S11 from the project after solving. Check that the design has a port and pass "
+            "its name with --port (as it appears in HFSS, for example 1 or Port1)."
+        )
+
+    def unit(self, name: str) -> str:
+        return self.units.get(name, "")
+
+    def peak_gain_db(self) -> float | None:
+        return None  # the project's far-field setup is its own; gain is not a tune-project target
+
+    def coupling_db(self) -> None:
+        return None
+
+    def boresight_sweep(self) -> None:
+        return None

@@ -61,6 +61,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   within 0.75-1.33x of its synthesized value, so it cannot report success on a feed-line resonance.
 - A solve that exceeds the Ansys Student mesh limit says so.
 - Solver errors quote the `[error]` lines AEDT wrote during the failed solve.
+- `antenna-studio tune-project`: tunes the variables of your own HFSS project, on a copy in its
+  own run folder. Frequency-setting variables are scaled to put the resonance (or the lower band
+  edge) on target, then shape variables are searched for the match at f0 or over a band.
+  `--list` shows a project's designs, variables, setups and ports without starting HFSS.
+- Background job runner (`antenna_studio.jobs`): builds and tunes run in a worker process with
+  log events, a result summary, one job at a time, and cancel between solves.
 
 ### Changed
 - Patch array synthesis: a corporate feed whose 50 ohm element branches are whole

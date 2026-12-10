@@ -101,7 +101,16 @@ antenna-studio solve patch --f0 2.45GHz --substrate FR4 --h 1.6mm
 
 # Tune until it resonates at f0 with a good match; headless
 antenna-studio tune patch --f0 2.45GHz --substrate FR4 --h 1.6mm --no-gui
+
+# Tune your own HFSS project (on a copy; the original is never changed)
+antenna-studio tune-project my_antenna.aedt --list          # designs, variables, setups, ports
+antenna-studio tune-project my_antenna.aedt --f0 2.6GHz --var patch_L:freq --var inset_y
+antenna-studio tune-project uwb.aedt --f0 4GHz --band 3.1:10.6 --var scale:freq --var gap=0.2:1.5
 ```
+
+In `tune-project`, `name:freq` marks a dimension that sets the resonance (it is scaled with the
+frequency); a plain `name` is a shape or match variable, searched step by step. Ranges are
+`=lo:hi` in the variable's own unit (default: start value +/-30%).
 
 Each run gets its own folder under `projects.dir` with the AEDT project, `run.log`,
 `result.json` (inputs, every tuning step, final dimensions and performance) and `s11.png`.
@@ -121,8 +130,7 @@ print(model.bounds())
 
 *Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
 `tune` for 16 of the 17 types (`antenna-studio list` shows which build in HFSS and which are
-verified). The other antenna
-types, `tune-project`, reports and the desktop app are on the [roadmap](docs/roadmap.md).*
+verified), and `tune-project`. Reports and the desktop app are on the [roadmap](docs/roadmap.md).*
 
 ---
 
@@ -163,16 +171,17 @@ src/antenna_studio/
   core/          data models, antenna contract, registry, solver-neutral geometry, results
   antennas/      one sub-package per antenna type: synthesis, model and tuning
   materials/     substrate and waveguide catalogues
-  tuning/        tuners (resonance and match today)
+  tuning/        tuners: resonance and match, wideband, notch, multi-port, aperture, your own project
+  jobs/          background runs in a worker process, with events and cancel
   solver/        solver interface; aedt/: discovery, PyAEDT adapter, session, drawing, solving
-  workflows.py   build / solve / tune runs with their own folder, log and results
+  workflows.py   build / solve / tune / tune-project runs with their own folder, log and results
   config/        settings (TOML + environment) and per-OS folders
   cli/  gui/     command-line interface; desktop app (planned)
 tests/           unit tests (no solver needed) and reference data
 docs/            architecture, roadmap, per-antenna theory
 ```
 
-Planned packages (`jobs`, `reporting`, `custom`, `assistant`) are described in
+Planned packages (`reporting`, `custom`, `assistant`) are described in
 [docs/architecture.md](docs/architecture.md) and added as they are built.
 
 ---

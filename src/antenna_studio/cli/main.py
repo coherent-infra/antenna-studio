@@ -7,6 +7,7 @@ antenna-studio synth ...     starting dimensions (no solver)
 antenna-studio build ...     draw the antenna in HFSS
 antenna-studio solve ...     draw and solve once
 antenna-studio tune ...      draw, then iterate solves until the antenna meets its targets
+antenna-studio tune-project  tune the variables of your own HFSS project (on a copy)
 """
 
 from __future__ import annotations
@@ -282,6 +283,145 @@ def tune_cmd(
 ) -> None:  # fmt: skip
     """Draw the antenna, then solve and adjust it until it resonates at f0 with a good match."""
     _run("tune", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json)
+
+
+def _parse_var(text: str) -> Any:
+    """``name``, ``name:freq`` or ``name:shape``, optionally ``=lo:hi`` in the variable's own unit."""
+    from antenna_studio.workflows import TunedVarSpec
+
+    head, _, rng = text.partition("=")
+    name, _, role = head.partition(":")
+    role = role.strip().lower() or "shape"
+    if not name.strip() or role not in ("freq", "frequency", "shape"):
+        raise ValueError(f"--var {text!r}: use name, name:freq or name:shape, optionally =lo:hi")
+    lo = hi = None
+    if rng:
+        a, sep, b = rng.partition(":")
+        try:
+            lo, hi = float(a), float(b)
+        except ValueError:
+            raise ValueError(f"--var {text!r}: the range must be two numbers, e.g. =20:30") from None
+        if not sep or lo >= hi:
+            raise ValueError(f"--var {text!r}: the range must be low:high")
+    return TunedVarSpec(name.strip(), role != "shape", lo, hi)
+
+
+@app.command("tune-project")
+def tune_project_cmd(
+    project: Annotated[Path, typer.Argument(help="your HFSS project (.aedt); it is copied, never changed")],
+    f0: Annotated[str | None, typer.Option(help="design frequency, e.g. 2.45GHz")] = None,
+    var: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--var",
+            "-v",
+            help="variable to tune: name:freq (sets the resonance) or name (shape/match), optionally "
+            "=lo:hi in its unit; repeatable",
+        ),
+    ] = None,
+    band: Annotated[str | None, typer.Option(help="band to match, e.g. 2.4:2.5 (GHz); default: f0 only")] = None,
+    design: Annotated[str | None, typer.Option(help="design name (default: the first)")] = None,
+    setup: Annotated[str | None, typer.Option(help="solution setup (default: the first)")] = None,
+    port: Annotated[str | None, typer.Option(help="port name (default: found from the design)")] = None,
+    target_db: Annotated[float, typer.Option("--target-db", help="S11 target in dB")] = -10.0,
+    max_solves: Annotated[int, typer.Option(help="most HFSS solves")] = 20,
+    keep_adaptive: Annotated[
+        bool, typer.Option("--keep-adaptive", help="keep the setup's adaptive frequency instead of f0")
+    ] = False,
+    list_only: Annotated[bool, typer.Option("--list", help="list what the project holds, then stop")] = False,
+    out: OutOpt = None, gui: GuiOpt = None, cores: CoresOpt = None, config: ConfigOpt = None,
+    as_json: JsonOpt = False,
+) -> None:  # fmt: skip
+    """Tune design variables of your own HFSS project for S11 at f0 or over a band."""
+    import logging
+
+    from antenna_studio import workflows
+    from antenna_studio.core.aedt_file import read_project
+    from antenna_studio.core.units import to_ghz
+
+    if list_only:
+        try:
+            info = read_project(project)
+        except OSError as e:
+            raise _fail(str(e)) from None
+        data = {
+            "project_variables": info.variables,
+            "designs": [
+                {"name": d.name, "solution": d.solution, "setups": d.setups, "ports": d.ports, "variables": d.variables}
+                for d in info.designs
+            ],
+        }
+        if as_json:
+            typer.echo(json.dumps(data, indent=2))
+            return
+        for d in info.designs:
+            typer.secho(f"design {d.name} ({d.solution})", bold=True)
+            typer.echo(f"  setups: {', '.join(d.setups) or 'none'}   ports: {', '.join(d.ports) or 'none'}")
+            typer.echo(
+                _table([[k, v] for k, v in d.variables.items()], ["variable", "value"])
+                if d.variables
+                else "  no variables"
+            )
+        if info.variables:
+            typer.echo(_table([[k, v] for k, v in info.variables.items()], ["project variable", "value"]))
+        return
+    overrides: dict[str, Any] = {"projects": {"dir": out}} if out else {}
+    try:
+        if f0 is None:
+            raise ValueError("--f0 is required (or use --list to see what the project holds)")
+        band_ghz = None
+        if band:
+            lo, sep, hi = band.partition(":")
+            if not sep:
+                raise ValueError("--band must be low:high, e.g. 2.4:2.5")
+            band_ghz = (to_ghz(lo), to_ghz(hi))
+        settings = load_settings(config, **overrides)
+        q = workflows.ProjectRequest(
+            path=project,
+            f0_ghz=to_ghz(f0),
+            variables=tuple(_parse_var(v) for v in (var or [])),
+            design=design,
+            setup=setup,
+            port=port,
+            band_ghz=band_ghz,
+            target_db=target_db,
+            max_solves=max_solves,
+            keep_adaptive=keep_adaptive,
+        )
+    except (AntennaStudioError, ValueError) as e:
+        raise _fail(str(e)) from None
+    pkg = logging.getLogger(workflows.PKG_LOGGER)
+    handler: logging.Handler | None = None
+    if not as_json:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
+        pkg.addHandler(handler)
+        pkg.setLevel(logging.INFO)
+    try:
+        with contextlib.redirect_stdout(sys.stderr) if as_json else contextlib.nullcontext():
+            result = workflows.run_project(q, settings, graphical=gui, cores=cores)
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    finally:
+        if handler is not None:
+            pkg.removeHandler(handler)
+    summary = result.summary()
+    if as_json:
+        typer.echo(json.dumps(summary, indent=2))
+        return
+    typer.echo()
+    typer.secho(f"{project.name} ({result.design}): tune-project finished in {summary['elapsed_s']:.0f} s", bold=True)
+    res = summary.get("result")
+    if res:
+        typer.echo(f"  S11 minimum    {res['s11_min_db']:.2f} dB at {res['f_res_ghz']:.4f} GHz")
+        typer.echo(f"  S11 at f0      {res['s11_at_f0_db']:.2f} dB")
+    t = summary.get("tuning")
+    if t:
+        typer.secho(f"  tuning         {t['message']}", fg=typer.colors.GREEN if t["success"] else typer.colors.YELLOW)
+        for k, v in t["final_values"].items():
+            typer.echo(f"  {k:<14} {summary['start_values'][k]} -> {v}")
+    typer.echo(f"  tuned copy     {summary['project']}")
+    typer.echo(f"  results        {result.ctx.out_dir}")
 
 
 def _pkg_version(name: str) -> str | None:

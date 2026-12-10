@@ -32,3 +32,7 @@ class SolverNotFoundError(SolverError):
 
 class InsufficientDiskSpaceError(AntennaStudioError):
     """Not enough free disk space to start a solve."""
+
+
+class RunCancelledError(AntennaStudioError):
+    """The run was cancelled (checked before each solve, so AEDT is closed cleanly)."""

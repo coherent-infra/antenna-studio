@@ -39,7 +39,7 @@ def expose_install(install: AedtInstall, env: MutableMapping[str, str] | None = 
 class SessionOptions:
     non_graphical: bool = False
     new_desktop: bool = True
-    solution_type: str = "Modal"
+    solution_type: str | None = "Modal"  # None: keep the solution type of an existing design
 
 
 class AedtSession:

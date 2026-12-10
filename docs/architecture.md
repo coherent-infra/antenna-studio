@@ -128,6 +128,20 @@ rods and meshed the faceted version without trouble.
 `run.log`, `result.json`, `s11.png`), AEDT is started from that folder, and the project is saved
 after every solve.
 
+`tune-project` tunes a user's own design (`workflows.run_project`): the project is copied into
+the run folder and only the copy is opened. A plain-text reader (`core/aedt_file.py`) lists its
+designs, variables, setups and ports without HFSS. The run aims the chosen setup at f0, turns off
+the project's own sweeps, adds one interpolating sweep, and finds the port from the design's
+excitations. `tuning/project.py` scales the variables marked as frequency-setting by
+f_measured / f_target, then searches the others one at a time, with steps halved when a round
+finds nothing better, and restores the best state at the end.
+
+`jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
+back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`
+or `cancelled`. Jobs run one at a time. Cancel is checked before each solve, so AEDT closes
+cleanly; a job that does not stop within the grace period is terminated. The caller drives the
+runner with `poll()`, from a GUI timer or a loop.
+
 Built-in antennas live in `src/antenna_studio/antennas/<type>/`. Third-party packages register
 their own through the `antenna_studio.antennas` entry-point group.
 
