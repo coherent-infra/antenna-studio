@@ -108,6 +108,15 @@ antenna-studio tune-project my_antenna.aedt --f0 2.6GHz --var patch_L:freq --var
 antenna-studio tune-project uwb.aedt --f0 4GHz --band 3.1:10.6 --var scale:freq --var gap=0.2:1.5
 ```
 
+Any other antenna can be described in a JSON specification and built, solved and tuned the same
+way ([docs/custom.md](docs/custom.md)):
+
+```bash
+antenna-studio spec example --out my_antenna.json   # a worked example
+antenna-studio spec check my_antenna.json           # every problem at once, without HFSS
+antenna-studio tune my_antenna.json
+```
+
 In `tune-project`, `name:freq` marks a dimension that sets the resonance (it is scaled with the
 frequency); a plain `name` is a shape or match variable, searched step by step. Ranges are
 `=lo:hi` in the variable's own unit (default: start value +/-30%).
@@ -178,6 +187,7 @@ src/antenna_studio/
   tuning/        tuners: resonance and match, wideband, notch, multi-port, aperture, your own project
   jobs/          background runs in a worker process, with events and cancel
   reporting/     design reports (HTML and Markdown) from a run folder
+  custom/        custom antennas from a JSON specification
   solver/        solver interface; aedt/: discovery, PyAEDT adapter, session, drawing, solving
   workflows.py   build / solve / tune / tune-project runs with their own folder, log and results
   config/        settings (TOML + environment) and per-OS folders
@@ -186,7 +196,7 @@ tests/           unit tests (no solver needed) and reference data
 docs/            architecture, roadmap, per-antenna theory
 ```
 
-Planned packages (`custom`, `assistant`) are described in
+Planned packages (`assistant`) are described in
 [docs/architecture.md](docs/architecture.md) and added as they are built.
 
 ---

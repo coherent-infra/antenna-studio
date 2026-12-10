@@ -148,6 +148,13 @@ draws in one style. The requirements table is the tuner's own judgement: every t
 test suite asserts on every tuner run that the checks and the verdict agree. The structure and
 style rules are in [reports.md](reports.md).
 
+`custom/` turns a JSON specification into the same solver-neutral `Model` the built-in antennas
+use (`custom/build.py`), so drawing, solving, tuning and reports are shared. Expressions are
+checked for units (`custom/units.py`): a plain number added to a length is rewritten as a
+multiple of a 1 mm model variable, because HFSS reads plain numbers in such expressions in
+metres. Variables defined by expressions stay expressions in HFSS (`Variable.expr`), so they
+follow tuned variables, and `Model.cuts` holds subtractions. Tuning uses `tune-project`'s tuner.
+
 `jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
 back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`
 or `cancelled`. Jobs run one at a time. Cancel is checked before each solve, so AEDT closes

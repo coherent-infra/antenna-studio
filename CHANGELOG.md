@@ -76,6 +76,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   tuning record, verification and limits, run record; see docs/reports.md), figures, and
   `s11.csv`. `antenna-studio report <run folder>` writes a report again from the folder's data.
 - The Poppins typeface (SIL Open Font License) is bundled and used in reports and figures.
+- Custom antennas from a JSON specification (docs/custom.md): variables (numbers or expressions),
+  boxes, cylinders, rectangles, circles and polylines with repeats, subtract and unite, PEC
+  sheets, lumped and wave ports, an S11 and an optional peak gain target. `antenna-studio spec
+  check` lists every problem at once without HFSS; `build`, `solve` and `tune` accept the .json,
+  and the run folder keeps a copy of it. Expressions are checked for units, and plain numbers
+  added to lengths are written so HFSS reads them in mm.
+- Models can hold derived variables (expressions of other variables) and subtractions.
 - Every tuner states its requirements as data (`checks()`), shown as the report's requirements
   table and stored in `result.json`.
 

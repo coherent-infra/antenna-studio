@@ -41,6 +41,9 @@ class Variable:
     value: float
     unit: str = "mm"  # "" for dimensionless
     description: str = ""
+    # A derived variable is an expression of earlier variables. It is created as that expression in
+    # HFSS, so it follows when a variable it depends on is tuned; ``value`` is its value at the start.
+    expr: str | None = None
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,14 @@ Port = LumpedPort | WavePort
 
 
 @dataclass(frozen=True)
+class Cut:
+    """``tools`` are subtracted from ``blank`` and disappear: sheets from a sheet, solids from a solid."""
+
+    blank: str
+    tools: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class LumpedRLC:
     """A lumped R || C element on sheet ``sheet`` (a switch, say); the current runs ``start`` -> ``end``.
 
@@ -203,15 +214,22 @@ class Model:
     # so a feed network is one clean conductor rather than overlapping pieces
     merge: tuple[tuple[str, ...], ...] = ()  # conductor sheets, or PEC solids, united into one object
     rlcs: tuple[LumpedRLC, ...] = ()
+    cuts: tuple[Cut, ...] = ()  # subtractions, applied after drawing and before merging
 
     # ---------------------------------------------------------- variables
     def values(self, **overrides: float) -> dict[str, float]:
-        """Variable values in model units, with ``overrides`` applied."""
+        """Variable values in model units, with ``overrides`` applied (derived variables follow)."""
         out = {v.name: v.value for v in self.variables}
         unknown = set(overrides) - set(out)
         if unknown:
             raise DesignInputError(f"{self.name}: no variable(s) {', '.join(sorted(unknown))}")
+        derived = [v for v in self.variables if v.expr is not None]
+        fixed = sorted(n for n in overrides if any(v.name == n for v in derived))
+        if fixed:
+            raise DesignInputError(f"{self.name}: {', '.join(fixed)} derived from other variables; set those instead")
         out.update(overrides)
+        for v in derived:  # in order: a derived variable may use the ones before it
+            out[v.name] = ex.evaluate(v.expr or "", out)
         return out
 
     def variable(self, name: str) -> Variable:
@@ -221,7 +239,7 @@ class Model:
         raise DesignInputError(f"{self.name}: no variable {name!r}")
 
     def with_values(self, **overrides: float) -> Model:
-        vals = self.values(**overrides)
+        vals = self.values(**{k: v for k, v in overrides.items() if self.variable(k).expr is None})
         return replace(self, variables=tuple(replace(v, value=vals[v.name]) for v in self.variables))
 
     def shape(self, name: str) -> Shape:
@@ -303,6 +321,9 @@ class Model:
             yield from ((p.name, e) for e in (*p.start, *p.end))
         for r in self.rlcs:
             yield from ((r.name, e) for e in (*r.start, *r.end, r.resistance, r.capacitance))
+        for v in self.variables:
+            if v.expr is not None:
+                yield (v.name, v.expr)
 
     def validate(self) -> None:
         """Raise DesignInputError if names clash, references dangle, or a dimension is not positive."""
@@ -344,6 +365,16 @@ class Model:
                     f"{self.name}: merge group {group} must name two or more conductor sheets, "
                     "or two or more PEC solids"
                 )
+        kinds = {sh.name: isinstance(sh, Sheet) for sh in self.shapes}
+        port_sheets = {p.sheet for p in self.ports} | {r.sheet for r in self.rlcs}
+        for c in self.cuts:
+            missing = [n for n in (c.blank, *c.tools) if n not in kinds]
+            if missing or not c.tools or c.blank in c.tools:
+                raise DesignInputError(f"{self.name}: cut of {c.blank!r} names unknown or repeated shapes {missing}")
+            if len({kinds[n] for n in (c.blank, *c.tools)}) != 1:
+                raise DesignInputError(f"{self.name}: cut of {c.blank!r} mixes sheets and solids")
+            if set(c.tools) & port_sheets:
+                raise DesignInputError(f"{self.name}: a port sheet cannot be cut away from {c.blank!r}")
         for s in self.shapes:
             if isinstance(s, Polygon) and any(len(h) < 3 for h in s.holes):
                 raise DesignInputError(f"{self.name}: polygon {s.name!r} has a hole with fewer than 3 points")

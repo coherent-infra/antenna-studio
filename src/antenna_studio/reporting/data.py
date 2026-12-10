@@ -215,6 +215,19 @@ def _summary(d: dict[str, Any], sweep: tuple[float, float] | None) -> list[str]:
 
 def _inputs(d: dict[str, Any]) -> Table:
     rows: list[list[str]] = []
+    if d["kind"] == "custom":
+        rows.append(["Specification", Path(d.get("spec_file") or "spec.json").name])
+        rows.append(["Design frequency", f"{d['f0_ghz']:g} GHz"])
+        if d.get("band_ghz"):
+            lo, hi = d["band_ghz"]
+            rows.append(["Band to match", f"{lo:g}–{hi:g} GHz"])
+        tg = d.get("targets") or {}
+        rows.append(["S11 target", f"{num(tg.get('s11_db', -10.0), 1)} dB"])
+        if tg.get("gain_dbi") is not None:
+            rows.append(["Peak gain target", f"{num(tg['gain_dbi'], 1)} dBi"])
+        for k, m in (d.get("materials") or {}).items():
+            rows.append([f"Material {k}", f"εr = {m['er']:g}, tan δ = {m['tand']:g}"])
+        return Table(["Input", "Value"], rows, ["l", "l"])
     if d["kind"] == "project":
         rows += [
             ["Source project", d["source"]],
@@ -245,7 +258,7 @@ def _inputs(d: dict[str, Any]) -> Table:
 
 
 def _dimensions(d: dict[str, Any]) -> Table:
-    start_label = "Start" if d["kind"] == "project" else "Synthesized"
+    start_label = "Synthesized" if d["kind"] == "antenna" else "Start"
     rows = []
     for v in d.get("variables", []):
         unit = v["unit"] or "—"
@@ -300,7 +313,7 @@ def _tuned(d: dict[str, Any]) -> Table | None:
         )
     if not rows:
         return None
-    start = "Start" if d["kind"] == "project" else "Synthesized"
+    start = "Synthesized" if d["kind"] == "antenna" else "Start"
     return Table(["Parameter", "Sets", "Allowed range", start, "Final", "Change"], rows, ["l", "l", "l", "r", "r", "r"])
 
 
@@ -339,6 +352,7 @@ def _solves(d: dict[str, Any]) -> Table | None:
 def _files(d: dict[str, Any], run_dir: Path) -> Table:
     described = [
         (Path(d["project"]).name, "AEDT project with the final dimensions"),
+        ("spec.json", "the antenna specification this run was built from"),
         ("result.json", "inputs, variables, tuning steps, requirements and key figures"),
         ("s11.csv", "final solve: frequency (GHz), |S11| (dB), Re and Im Zin (Ω)"),
         ("run.log", "log of the run"),

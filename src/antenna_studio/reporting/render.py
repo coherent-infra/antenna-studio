@@ -18,8 +18,16 @@ from antenna_studio.reporting.data import Figure, Report, load
 log = logging.getLogger(__name__)
 
 
-def _model(d: dict[str, Any]) -> Model | None:
+def _model(d: dict[str, Any], run_dir: Path) -> Model | None:
     """The run's model, rebuilt from its inputs (synthesis is deterministic), for the geometry figure."""
+    if d.get("kind") == "custom":
+        from antenna_studio.custom.build import load as load_spec
+
+        try:
+            return load_spec(run_dir / "spec.json").model
+        except Exception as e:  # a spec this version can no longer read: no geometry figure
+            log.warning("the geometry figure was skipped: %s", e)
+            return None
     if d.get("kind") != "antenna":
         return None
     from antenna_studio.core import registry
@@ -48,7 +56,7 @@ def _figures(rep: Report, d: dict[str, Any], resp: Any) -> None:
         n += 1
         rep.figures[key] = Figure(n, path.relative_to(rep.run_dir).as_posix(), f"Figure {n}. {caption}")
 
-    model = _model(d)
+    model = _model(d, rep.run_dir)
     if model is not None:
         final = {v["name"]: v["final"] for v in d.get("variables", [])}
         try:

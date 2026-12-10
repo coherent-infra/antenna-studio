@@ -9,6 +9,7 @@ nav:
   - Roadmap: roadmap.md
   - HFSS verification: verification.md
   - Design reports: reports.md
+  - Custom antennas: custom.md
   - Antennas: antennas/index.md
   - Developer guide: dev/index.md
 plugins:

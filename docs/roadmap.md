@@ -4,7 +4,7 @@
 |---|---|---|
 | **Foundations** | Package layout, closed-form synthesis for all 17 antenna types, substrate and waveguide catalogues, AEDT discovery and PyAEDT adapter, CLI `doctor` / `list` / `substrates` / `synth` | done |
 | **Build and tune** | Parametric HFSS models for every antenna, antenna-specific tuners, background job runner, CLI `build` / `tune` / `tune-project` | in progress: model layer, HFSS drawing and solving, `build` / `solve` / `tune`; every type builds and tunes; Vivaldi, BSFA, helix and U-slot patch tune but do not yet meet their targets; `tune-project` and the background job runner done |
-| **Reports and custom designs** | HTML / Markdown design reports, JSON specification for custom antennas, optional AI design assistant | in progress: design reports done |
+| **Reports and custom designs** | HTML / Markdown design reports, JSON specification for custom antennas, optional AI design assistant | in progress: design reports and custom antennas from a JSON specification done; AI design assistant next |
 | **Desktop app** | PySide6 app: designer, project tuner, assistant, live job console, settings | planned |
 | **1.0** | PyPI release, Windows installer, documentation site, finite-conductivity and dispersive-material options | planned |
 

@@ -391,3 +391,32 @@ def test_solve_run_report_says_not_tuned_and_report_command_rewrites_it(
     assert (out / "report.html").read_text(encoding="utf-8") == html
     bad = CliRunner().invoke(app, ["report", str(tmp_path)])
     assert bad.exit_code == 1 and "not a run folder" in bad.output
+
+
+def test_custom_specification_tunes_and_reports(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    from importlib.resources import files
+
+    text = (files("antenna_studio.custom") / "examples" / "inset_patch.json").read_text(encoding="utf-8")
+    text = re.sub(r"\bpl\b", "patch_L", re.sub(r"\biy\b", "inset_y", text))  # the names the fake responds to
+    spec = json.loads(text)
+    spec["f0"] = 2.4
+    path = tmp_path / "my patch.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    settings = load_settings(None, projects={"dir": tmp_path / "runs"})
+    res = workflows.run_custom(path, settings, mode="tune")
+    out = res.ctx.out_dir
+    assert res.tune is not None and res.tune.success, res.tune.message
+    assert out.name.startswith("2_45_ghz_inset_fed_patch_2p4GHz_")
+    assert json.loads((out / "spec.json").read_text(encoding="utf-8")) == spec  # repeatable from its folder
+    hfss = fake_aedt["hfss"]
+    assert hfss.vars["sw"] == "pw + 24 * unit_mm" and hfss.vars["unit_mm"] == "1mm"
+    summary = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    assert summary["kind"] == "custom" and summary["command"] == f'antenna-studio tune "{path}"'
+    assert [v["name"] for v in summary["variables"]][:2] == ["h", "pw"]  # unit_mm is internal
+    sw = next(v for v in summary["variables"] if v["name"] == "sw")
+    assert sw["description"] == "substrate width" and not sw["tuned"]
+    md = (out / "report.md").read_text(encoding="utf-8")
+    assert "| Specification | my patch.json |" in md and "| Material fr4 | εr = 4.4, tan δ = 0.02 |" in md
+    assert "| Name | Description | Unit | Start | Final | Change |" in md  # not "Synthesized"
+    assert "](figures/geometry.png)" in md and (out / "figures" / "geometry.png").exists()
+    assert "| spec.json | the antenna specification this run was built from |" in md

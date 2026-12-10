@@ -111,7 +111,7 @@
 {% if r.geometry_note %}<p>{{ r.geometry_note }}</p>{% endif %}
 {{ fig("geometry") }}
 {{ table(r.dimensions) }}
-<p class="note">* tuned. Change is relative to the {{ "start" if r.kind == "project" else "synthesized" }} value.</p>
+<p class="note">* tuned. Change is relative to the {{ "synthesized" if r.kind == "antenna" else "start" }} value.</p>
 
 <h2><span class="n">4</span>Performance</h2>
 {{ table(r.key_figures, "kv") }}

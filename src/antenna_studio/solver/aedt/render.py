@@ -35,6 +35,9 @@ RADIATION = "Rad1"
 PEC_SHEETS = "PEC_sheets"
 
 
+_PLANE = {"XY": "XY", "YZ": "YZ", "XZ": "ZX"}  # PyAEDT names the x-z plane ZX
+
+
 def _e(value: ex.Expr) -> str:
     """An expression as HFSS text. Numbers are written in full precision; HFSS reads them in model units."""
     return value if isinstance(value, str) else f"{float(value):.12g}"
@@ -69,8 +72,8 @@ def render(hfss: Any, model: Model) -> None:
     """Create variables, materials, shapes, ports, open region, far-field sphere, setup and sweep."""
     model.validate()
     hfss.modeler.model_units = "mm"
-    for v in model.variables:
-        hfss[v.name] = f"{v.value:.12g}{v.unit}"
+    for v in model.variables:  # in order, so a derived variable's inputs already exist
+        hfss[v.name] = v.expr if v.expr is not None else f"{v.value:.12g}{v.unit}"
     for m in model.materials:
         if m.name in BUILTIN_MATERIALS:
             continue
@@ -110,13 +113,17 @@ def render(hfss: Any, model: Model) -> None:
                 xsection_num_seg=s.segments,
             )
         elif isinstance(s, Circle):
-            obj = hfss.modeler.create_circle(s.plane, _pt(s.center), _e(s.radius), name=s.name)
+            obj = hfss.modeler.create_circle(_PLANE[s.plane], _pt(s.center), _e(s.radius), name=s.name)
         else:
             obj = hfss.modeler.create_rectangle(s.plane, _pt(s.origin), [_e(x) for x in s.size], name=s.name)
         if not obj:
             raise SolverError(f"HFSS could not create {type(s).__name__.lower()} {s.name!r}")
         if isinstance(s, Sheet) and s.conductor:
             sheets.append(s.name)
+    for c in model.cuts:
+        if not hfss.modeler.subtract(c.blank, list(c.tools), keep_originals=False):
+            raise SolverError(f"HFSS could not cut {', '.join(c.tools)} from {c.blank!r}")
+        sheets = [n for n in sheets if n not in c.tools]
     for group in model.merge:
         if not hfss.modeler.unite(list(group)):
             raise SolverError(f"HFSS could not unite {', '.join(group)}")

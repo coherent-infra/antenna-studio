@@ -1,0 +1,30 @@
+{
+  "name": "2.45 GHz inset-fed patch",
+  "f0": 2.45,
+  "targets": {"s11_db": -15},
+  "materials": {"fr4": {"er": 4.4, "tand": 0.02}},
+  "variables": {
+    "h":  {"value": 1.6, "description": "substrate thickness"},
+    "pw": {"value": 37.3, "description": "patch width"},
+    "pl": {"value": 28.8, "min": 22, "max": 36, "tune": true, "freq_scaling": true,
+           "description": "patch length (sets the resonance)"},
+    "iy": {"value": 10.5, "min": 3, "max": 16, "tune": true, "description": "inset depth (sets the match)"},
+    "ig": {"value": 1.0, "description": "inset notch width"},
+    "fw": {"value": 3.06, "description": "50 ohm feed width"},
+    "fl": {"value": 15.5, "description": "feed length"},
+    "sw": {"value": "pw + 24", "description": "substrate width"},
+    "sl": {"value": "fl + pl + 14", "description": "substrate length"}
+  },
+  "objects": [
+    {"name": "Sub", "type": "box", "origin": ["-sw/2", "-fl", 0], "size": ["sw", "sl", "h"], "material": "fr4"},
+    {"name": "Ground", "type": "rectangle", "plane": "XY", "origin": ["-sw/2", "-fl", 0], "size": ["sw", "sl"]},
+    {"name": "Patch", "type": "polyline", "points": [
+      ["-fw/2", "-fl", "h"], ["fw/2", "-fl", "h"], ["fw/2", "iy", "h"], ["fw/2 + ig", "iy", "h"],
+      ["fw/2 + ig", 0, "h"], ["pw/2", 0, "h"], ["pw/2", "pl", "h"], ["-pw/2", "pl", "h"],
+      ["-pw/2", 0, "h"], ["-fw/2 - ig", 0, "h"], ["-fw/2 - ig", "iy", "h"], ["-fw/2", "iy", "h"]]},
+    {"name": "Port1", "type": "polyline", "points": [
+      ["-fw/2", "-fl", 0], ["fw/2", "-fl", 0], ["fw/2", "-fl", "h"], ["-fw/2", "-fl", "h"]]}
+  ],
+  "pec": ["Ground", "Patch"],
+  "ports": [{"type": "lumped", "sheet": "Port1", "axis": "ZPos"}]
+}

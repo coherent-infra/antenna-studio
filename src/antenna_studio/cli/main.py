@@ -9,6 +9,7 @@ antenna-studio solve ...     draw and solve once
 antenna-studio tune ...      draw, then iterate solves until the antenna meets its targets
 antenna-studio tune-project  tune the variables of your own HFSS project (on a copy)
 antenna-studio report DIR    write a run folder's design report again (HTML and Markdown)
+antenna-studio spec ...      custom antennas: `spec check FILE`, `spec example`; then build/solve/tune FILE.json
 """
 
 from __future__ import annotations
@@ -172,8 +173,10 @@ def synth_cmd(
 
 
 # ------------------------------------------------------------------ HFSS runs
-AntennaArg = Annotated[str, typer.Argument(help="antenna key or name, see `antenna-studio list`")]
-F0Opt = Annotated[str, typer.Option(help="design frequency, e.g. 2.45GHz")]
+AntennaArg = Annotated[
+    str, typer.Argument(help="antenna key or name (see `antenna-studio list`), or a custom specification .json")
+]
+F0Opt = Annotated[str | None, typer.Option(help="design frequency, e.g. 2.45GHz (not for a .json specification)")]
 SubOpt = Annotated[str | None, typer.Option(help="catalogue name or Custom; omit for free space")]
 HOpt = Annotated[str | None, typer.Option(help="substrate thickness, e.g. 1.6mm")]
 ErOpt = Annotated[float | None, typer.Option(help="relative permittivity (overrides the catalogue)")]
@@ -189,7 +192,7 @@ CoresOpt = Annotated[int | None, typer.Option(help="CPU cores for the solver (de
 def _run(
     mode: str,
     antenna: str,
-    f0: str,
+    f0: str | None,
     substrate: str | None,
     h: str | None,
     er: float | None,
@@ -206,11 +209,22 @@ def _run(
     from antenna_studio import workflows
 
     overrides: dict[str, Any] = {"projects": {"dir": out}} if out else {}
+    custom = antenna.lower().endswith(".json")
     try:
         settings = load_settings(config, **overrides)
-        d = registry.get(antenna)
-        extras = dict(_parse_param(p) for p in (param or []))
-        request = d.request(f0=f0, substrate=substrate, h=h, er=er, tand=tand, **extras)
+        if custom:
+            options = (("--f0", f0), ("--substrate", substrate), ("--h", h), ("--er", er), ("--tand", tand))
+            given = [n for n, v in (*options, ("--param", param)) if v]
+            if given:
+                raise ValueError(f"{', '.join(given)} cannot be used with a specification; set them in the .json")
+            if not Path(antenna).is_file():
+                raise ValueError(f"specification not found: {antenna}")
+        else:
+            if f0 is None:
+                raise ValueError("--f0 is required, e.g. --f0 2.45GHz")
+            d = registry.get(antenna)
+            extras = dict(_parse_param(p) for p in (param or []))
+            request = d.request(f0=f0, substrate=substrate, h=h, er=er, tand=tand, **extras)
     except (AntennaStudioError, ValueError) as e:
         raise _fail(str(e)) from None
     pkg = logging.getLogger(workflows.PKG_LOGGER)
@@ -223,7 +237,11 @@ def _run(
     try:
         # --json promises machine-readable stdout: PyAEDT prints to stdout, so send it to stderr
         with contextlib.redirect_stdout(sys.stderr) if as_json else contextlib.nullcontext():
-            result = workflows.run(request, settings, mode=mode, graphical=gui, cores=cores)
+            result: Any = (
+                workflows.run_custom(antenna, settings, mode=mode, graphical=gui, cores=cores)
+                if custom
+                else workflows.run(request, settings, mode=mode, graphical=gui, cores=cores)
+            )
     except AntennaStudioError as e:
         raise _fail(str(e)) from None
     finally:
@@ -234,14 +252,13 @@ def _run(
         typer.echo(json.dumps(summary, indent=2))
         return
     typer.echo()
-    typer.secho(f"{d.label} at {request.f0_ghz:g} GHz: {mode} finished in {summary['elapsed_s']:.0f} s", bold=True)
+    label, f0_ghz = summary["label"], summary["f0_ghz"]
+    typer.secho(f"{label} at {f0_ghz:g} GHz: {mode} finished in {summary['elapsed_s']:.0f} s", bold=True)
     res = summary.get("result")
     if res:
         band = res["band_10db_ghz"]
         typer.echo(f"  resonance      {res['f_res_ghz']:.4f} GHz")
-        typer.echo(
-            f"  S11 minimum    {res['s11_min_db']:.2f} dB   (at {request.f0_ghz:g} GHz: {res['s11_at_f0_db']:.2f} dB)"
-        )
+        typer.echo(f"  S11 minimum    {res['s11_min_db']:.2f} dB   (at {f0_ghz:g} GHz: {res['s11_at_f0_db']:.2f} dB)")
         typer.echo(
             "  -10 dB band    "
             + (f"{band[0]:.4f}-{band[1]:.4f} GHz ({(band[1] - band[0]) * 1e3:.0f} MHz)" if band else "not reached")
@@ -258,7 +275,7 @@ def _run(
 
 @app.command("build")
 def build_cmd(
-    antenna: AntennaArg, f0: F0Opt, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
+    antenna: AntennaArg, f0: F0Opt = None, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
     tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
     config: ConfigOpt = None, as_json: JsonOpt = False,
 ) -> None:  # fmt: skip
@@ -268,7 +285,7 @@ def build_cmd(
 
 @app.command("solve")
 def solve_cmd(
-    antenna: AntennaArg, f0: F0Opt, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
+    antenna: AntennaArg, f0: F0Opt = None, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
     tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
     cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
 ) -> None:  # fmt: skip
@@ -278,7 +295,7 @@ def solve_cmd(
 
 @app.command("tune")
 def tune_cmd(
-    antenna: AntennaArg, f0: F0Opt, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
+    antenna: AntennaArg, f0: F0Opt = None, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
     tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
     cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
 ) -> None:  # fmt: skip
@@ -423,6 +440,80 @@ def tune_project_cmd(
             typer.echo(f"  {k:<14} {summary['start_values'][k]} -> {v}")
     typer.echo(f"  tuned copy     {summary['project']}")
     typer.echo(f"  results        {result.ctx.out_dir}")
+
+
+spec_app = typer.Typer(help="Custom antennas from a JSON specification (format: docs/custom.md).", no_args_is_help=True)
+app.add_typer(spec_app, name="spec")
+
+
+@spec_app.command("check")
+def spec_check_cmd(spec: Annotated[Path, typer.Argument(help="specification .json")], as_json: JsonOpt = False) -> None:
+    """Check a specification without HFSS: every problem at once, then what would be built and tuned."""
+    from antenna_studio.custom.build import SpecError, load
+    from antenna_studio.custom.units import UNIT_VAR
+
+    try:
+        design = load(spec)
+    except SpecError as e:
+        if as_json:
+            typer.echo(json.dumps({"ok": False, "problems": e.problems}, indent=2, ensure_ascii=False))
+            raise typer.Exit(code=1) from None
+        typer.secho(f"{spec.name}: {len(e.problems)} problem(s)", fg=typer.colors.RED, err=True)
+        for problem in e.problems:
+            typer.echo(f"  - {problem}", err=True)
+        raise typer.Exit(code=1) from None
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    s, m = design.spec, design.model
+    tuned = {k: v for k, v in s.variables.items() if v.tune}
+    if as_json:
+        out = {
+            "ok": True,
+            "name": s.name,
+            "f0_ghz": s.f0,
+            "band_ghz": list(s.band) if s.band else None,
+            "variables": len([v for v in m.variables if v.name != UNIT_VAR]),
+            "objects": len(m.shapes),
+            "ports": [p.name for p in m.ports],
+            "tuned": {k: {"min": v.min, "max": v.max, "frequency": v.freq_scaling} for k, v in tuned.items()},
+            "warnings": design.warnings,
+        }
+        typer.echo(json.dumps(out, indent=2, ensure_ascii=False))
+        return
+    typer.secho(f"{s.name}: specification OK", fg=typer.colors.GREEN, bold=True)
+    band = f", band {s.band[0]:g}-{s.band[1]:g} GHz" if s.band else ""
+    typer.echo(f"  design frequency {s.f0:g} GHz{band}; S11 target {s.targets.s11_db:g} dB")
+    typer.echo(f"  {len(m.shapes)} objects, {len(m.ports)} port(s), {len(m.cuts)} cut(s), {len(m.merge)} union(s)")
+    plan = m.plan
+    typer.echo(
+        f"  sweep {plan.sweep_start_ghz:.4g}-{plan.sweep_stop_ghz:.4g} GHz, {plan.sweep_points} points "
+        f"({plan.sweep_type})"
+    )
+    if tuned:
+        rows = [
+            [k, "frequency" if v.freq_scaling else "shape", f"{v.min:g}-{v.max:g}", f"{v.value:g}"]
+            for k, v in tuned.items()
+        ]
+        typer.echo(_table(rows, ["tuned", "role", "range", "start"]))
+    for w in design.warnings:
+        typer.secho(f"  note: {w}", fg=typer.colors.YELLOW)
+
+
+@spec_app.command("example")
+def spec_example_cmd(
+    out: Annotated[Path | None, typer.Option("--out", help="write it to this file instead of printing it")] = None,
+) -> None:
+    """The worked example: a 2.45 GHz inset-fed patch on FR4, tuned for resonance and match."""
+    from importlib.resources import files
+
+    text = (files("antenna_studio.custom") / "examples" / "inset_patch.json").read_text(encoding="utf-8")
+    if out is None:
+        typer.echo(text, nl=False)
+        return
+    if out.exists():
+        raise _fail(f"{out} exists; choose another name")
+    out.write_text(text, encoding="utf-8")
+    typer.echo(f"  {out}")
 
 
 @app.command("report")

@@ -166,17 +166,20 @@ def geometry_figure(model: Model, values: Mapping[str, float], path: Path) -> tu
     from matplotlib.patches import Circle as CirclePatch
     from matplotlib.patches import Polygon as PolygonPatch
 
-    vals = model.values(**dict(values))
-    ij = view_axes(model, vals)
+    base = {k: v for k, v in values.items() if k in {x.name for x in model.variables if x.expr is None}}
+    vals = model.values(**base)  # derived variables follow from the base ones
+    ij = view_axes(model, base)
     normal = ({0, 1, 2} - set(ij)).pop()
     port_sheets = {p.sheet for p in model.ports}
+    cut_away = {t for c in model.cuts for t in c.tools}  # drawn as openings in what they cut
     has_dielectric = any(isinstance(s, Box) and s.material not in ("pec", "air") for s in model.shapes)
 
-    def level(shape: Any) -> tuple[float, int]:
+    def level(shape: Any) -> tuple[float, int, int]:
+        """Lowest first; at one height solids, then sheets, then the openings cut in them."""
         pts = model.points(shape, vals)
-        return (max(p[normal] for p in pts), 0 if isinstance(shape, Box | Cylinder) else 1)
+        return (max(p[normal] for p in pts), 0 if isinstance(shape, Box | Cylinder) else 1, shape.name in cut_away)
 
-    lo, hi = model.bounds(**dict(vals))
+    lo, hi = model.bounds(**base)
     span = max(hi[ij[0]] - lo[ij[0]], hi[ij[1]] - lo[ij[1]])
     aspect = (hi[ij[1]] - lo[ij[1]]) / max(hi[ij[0]] - lo[ij[0]], 1e-9)
     height = min(max(WIDTH_IN * aspect * 0.8, 2.4), 6.0)
@@ -189,9 +192,11 @@ def geometry_figure(model: Model, values: Mapping[str, float], path: Path) -> tu
                 or isinstance(shape, WirePath)
             )
             is_port = shape.name in port_sheets
-            if isinstance(shape, Box) and shape.material == "air":
+            if isinstance(shape, Box) and shape.material in ("air", "vacuum"):
                 continue
-            if is_port:
+            if shape.name in cut_away:
+                colour, role = (DIELECTRIC if has_dielectric else "white"), "opening"
+            elif is_port:
                 colour, role = PORT, "port"
             elif conductor:
                 colour, role = (GROUND, "ground") if "ground" in shape.name.lower() else (COPPER, "conductor")
@@ -229,7 +234,8 @@ def geometry_figure(model: Model, values: Mapping[str, float], path: Path) -> tu
             alpha = 0.55 if role == "dielectric" else 1.0
             patch = PolygonPatch(pts2, closed=True, facecolor=colour, edgecolor=INK, lw=0.5, alpha=alpha)
             ax.add_patch(patch)
-            legend.setdefault(role, patch)
+            if role != "opening":
+                legend.setdefault(role, patch)
             for hole in getattr(shape, "holes", ()):
                 hp = [(p[ij[0]], p[ij[1]]) for p in model.points(Polygon("h", hole), vals)]
                 bg = DIELECTRIC if has_dielectric else "white"
