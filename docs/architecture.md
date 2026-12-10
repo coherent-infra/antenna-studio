@@ -103,6 +103,12 @@ runs a coordinate search over the shape variables on the mean dB by which S11 ri
 `tuning/notch.py` (BSFA) centres the band-stop notch with the stub length, (Ls + c0) scaling as
 1 / f_notch, and requires the band on both sides of the notch to be matched.
 
+`tuning/multi.py` holds the patch variants with more than one target: the MIMO pair (port 1
+tuned, the coupling to port 2 checked: the spacing moves the ports, so it is not tuned), the
+rectenna (input impedance at f0 brought to the rectifier's conjugate) and the switched patch
+(OFF state for f0, then the extension for the ON state; the switch is a lumped R || C whose
+values are model variables, so a state change is one variable change).
+
 Model expressions follow HFSS: a plain number inside an expression that also has a length
 variable is read in metres by HFSS, so offsets are model variables, and model validation
 rejects plain offsets and the names HFSS predefines.

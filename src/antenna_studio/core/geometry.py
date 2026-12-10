@@ -123,6 +123,21 @@ class LumpedPort:
 
 
 @dataclass(frozen=True)
+class LumpedRLC:
+    """A lumped R || C element on sheet ``sheet`` (a switch, say); the current runs ``start`` -> ``end``.
+
+    ``resistance`` and ``capacitance`` name model variables (units ohm and pF), so a tuner can switch
+    the element between states by changing them."""
+
+    name: str
+    sheet: str
+    start: Point
+    end: Point
+    resistance: str
+    capacitance: str
+
+
+@dataclass(frozen=True)
 class SolvePlan:
     """Adaptive mesh frequency, frequency sweep and open-region size."""
 
@@ -161,6 +176,7 @@ class Model:
     # groups of touching conductor sheets united into one (named after the group's first sheet),
     # so a feed network is one clean conductor rather than overlapping pieces
     merge: tuple[tuple[str, ...], ...] = ()
+    rlcs: tuple[LumpedRLC, ...] = ()
 
     # ---------------------------------------------------------- variables
     def values(self, **overrides: float) -> dict[str, float]:
@@ -251,6 +267,8 @@ class Model:
                 yield from ((s.name, e) for e in (*s.origin, s.radius, s.height))
         for p in self.ports:
             yield from ((p.name, e) for e in (*p.start, *p.end))
+        for r in self.rlcs:
+            yield from ((r.name, e) for e in (*r.start, *r.end, r.resistance, r.capacitance))
 
     def validate(self) -> None:
         """Raise DesignInputError if names clash, references dangle, or a dimension is not positive."""
@@ -277,6 +295,10 @@ class Model:
             sheet = self.shape(p.sheet)
             if isinstance(sheet, Sheet) and sheet.conductor:
                 raise DesignInputError(f"{self.name}: port sheet {p.sheet!r} must not be a conductor")
+        for r in self.rlcs:
+            rlc_sheet = self.shape(r.sheet) if r.sheet in sheets else None
+            if not isinstance(rlc_sheet, Sheet) or rlc_sheet.conductor:
+                raise DesignInputError(f"{self.name}: lumped element {r.name!r} needs non-conductor sheet {r.sheet!r}")
         conductors = {s.name for s in self.shapes if isinstance(s, Sheet) and s.conductor}
         merged = [n for group in self.merge for n in group]
         if len(set(merged)) != len(merged):

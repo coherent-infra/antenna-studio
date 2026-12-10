@@ -112,6 +112,21 @@ def render(hfss: Any, model: Model) -> None:
         if not hfss.lumped_port(p.sheet, integration_line=line, impedance=p.impedance_ohm, name=p.name):
             raise SolverError(f"HFSS could not create port {p.name!r}")
 
+    for r in model.rlcs:
+        line = [[ex.evaluate(e, values) for e in r.start], [ex.evaluate(e, values) for e in r.end]]
+        props = {
+            "Objects": [r.sheet],
+            "CurrentLine": {"Start": [f"{v:.12g}mm" for v in line[0]], "End": [f"{v:.12g}mm" for v in line[1]]},
+            "RLC Type": "Parallel",
+            "UseResist": True,
+            "Resistance": r.resistance,  # a variable name, so the state can change between solves
+            "UseCap": True,
+            "Capacitance": r.capacitance,
+        }
+        # PyAEDT's assign_lumped_rlc_to_sheet appends units to the value, which breaks variable names
+        if not hfss._create_boundary(r.name, props, "Lumped RLC"):
+            raise SolverError(f"HFSS could not create lumped element {r.name!r}")
+
     plan = model.plan
     pad = plan.pad
     region = hfss.modeler.create_air_region(

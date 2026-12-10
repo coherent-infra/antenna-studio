@@ -37,6 +37,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   that HFSS refuses (the Student mesh limit, say) counts as a rejected move. The BSFA tuner
   centres the band-stop notch on f0 with the stub length and requires the band around the notch
   to be matched.
+- MIMO patch pair, rectenna and frequency-reconfigurable patch: HFSS models and tuners. The MIMO
+  tuner tunes port 1 and checks the port-to-port coupling around f0 (S21 <= -20 dB); the
+  rectenna tuner brings the input impedance at f0 to the conjugate of the rectifier (R || Cj)
+  for at least 90% power transfer; the reconfigurable patch's switch is a lumped R || C sheet
+  whose values are model variables, and its tuner sets the OFF state for f0 and the extension
+  for the ON state. Models can hold lumped RLC elements, and the HFSS solver reads S21.
 - Model validation rejects variable names HFSS predefines (such as `g0`), and plain numbers added
   to a length in an expression, which HFSS reads in metres.
 - HFSS verification status per antenna variant (`antenna-studio list`, run logs, `result.json`,

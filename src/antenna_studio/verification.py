@@ -87,6 +87,24 @@ RECORDS: dict[str, Verification] = {
             "tuning for the band, which the stub tuner does not do yet.",
         ),
         Verification(
+            "mimo",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, 2.403 GHz, S11 -11.0 dB, "
+            "worst S21 within 3% of f0 -24.6 dB",
+        ),
+        Verification(
+            "rectenna",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.45 GHz, 150 ohm || 0.18 pF rectifier; 7 solves, "
+            "Zin 82.5+23.9j ohm at f0, 93.5% power transfer",
+        ),
+        Verification(
+            "reconfigurable",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz OFF / 1.9 GHz ON; 4 solves, OFF 2.396 GHz "
+            "(S11 -10.1 dB), ON 1.902 GHz (S11 -10.9 dB)",
+        ),
+        Verification(
             "ebg_patch",
             "verified",
             f"{_STUDENT}: FR4 1.6 mm, 2.4 GHz; 7 solves, 2.403 GHz, S11 -17.7 dB, peak gain 3.50 -> 3.72 dBi",

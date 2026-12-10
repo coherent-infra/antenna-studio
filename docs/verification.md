@@ -28,7 +28,10 @@ complete: anyone with a full HFSS licence can solve it.
 | `cp_patch` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, axial ratio 1.43 dB RHCP and S11 -13.5 dB at 2.400 GHz |
 | `patch_array-1x2` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 5 solves, 2.409 GHz, S11 -20.1 dB (-17.5 dB at 2.400 GHz) |
 | `patch_array-1x4` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.400 GHz, S11 -25.5 dB |
+| `mimo` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, 2.403 GHz, S11 -11.0 dB, worst S21 within 3% of f0 -24.6 dB |
 | `ebg_patch` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 7 solves, 2.403 GHz, S11 -17.7 dB, peak gain 3.50 -> 3.72 dBi |
+| `reconfigurable` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz OFF / 1.9 GHz ON; 4 solves, OFF 2.396 GHz (S11 -10.1 dB), ON 1.902 GHz (S11 -10.9 dB) |
+| `rectenna` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.45 GHz, 150 ohm || 0.18 pF rectifier; 7 solves, Zin 82.5+23.9j ohm at f0, 93.5% power transfer |
 | `dipole-wire` | verified | AEDT 2025 R2 Student, 2026-12-09: 2.4 GHz; 2 solves, 2.393 GHz, S11 -16.9 dB |
 | `dipole-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.389 GHz, S11 -60.6 dB |
 | `monopole-wire` | verified | AEDT 2025 R2 Student, 2026-12-09: 2.4 GHz; 2 solves, 2.400 GHz, S11 -21.8 dB |

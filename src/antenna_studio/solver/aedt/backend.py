@@ -114,6 +114,19 @@ class AedtSolver:
             return None
         return float(g.max()) if g.size else None
 
+    def coupling_db(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """|S21| in dB over the sweep (port 2 to port 1), or None for a one-port model."""
+        if len(self.model.ports) < 2:
+            return None
+        a, b = self.model.ports[1].name, self.model.ports[0].name
+        expr = f"dB(S({a},{b}))"
+        data = self.hfss.post.get_solution_data(expressions=[expr], setup_sweep_name=f"{SETUP} : {SWEEP}")
+        if not data:
+            return None
+        f, s21 = data.get_expression_data(expr)
+        unit = (getattr(data, "units_sweeps", None) or {}).get(data.primary_sweep) or "GHz"
+        return to_ghz_array(f, unit), np.asarray(s21, dtype=float)
+
     def boresight_sweep(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """Far field along +z (theta = 0) over the frequency sweep: (f_ghz, E_x, E_y), complex.
 
