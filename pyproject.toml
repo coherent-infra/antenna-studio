@@ -9,7 +9,7 @@ description = "Synthesise, build, tune and document antennas in Ansys HFSS from 
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Coherent Infrastructure Lab" }]
 keywords = ["antenna", "hfss", "aedt", "pyaedt", "electromagnetics", "rf", "microwave", "optimization"]
 classifiers = [
@@ -19,7 +19,6 @@ classifiers = [
   "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -36,14 +35,13 @@ dependencies = [
   "numpy>=1.24",
   "matplotlib>=3.7",
   "psutil>=5.9",
-  "tomli>=2.0; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]
 aedt = ["pyaedt>=0.18"]          # current API (ansys.aedt.core); pip picks the newest release for your Python
 aedt-2022r1 = ["pyaedt>=0.6,<0.9"]   # older API, only for AEDT 2022 R1 on Windows; do not combine with "aedt"
 gui = ["PySide6>=6.6"]
-ai = ["anthropic>=2.20", "openai>=3.66", "keyring>=24"]  # versions tested; anthropic 2.20 for server-side fallbacks
+ai = ["anthropic>=2.20", "openai>=3.66", "google-genai>=3.9", "keyring>=24"]  # versions tested; anthropic 2.20 for server-side fallbacks
 docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.25"]
 dev = [
   "pytest>=8",
@@ -86,7 +84,7 @@ conflicts = [[{ extra = "aedt" }, { extra = "aedt-2022r1" }]]
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -103,7 +101,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tests/**" = ["PT018", "N803", "N806"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 plugins = ["pydantic.mypy"]
 packages = ["antenna_studio"]
 mypy_path = "src"

@@ -35,7 +35,7 @@ PKG_LOGGER = "antenna_studio"
 _ctx = mp.get_context("spawn")  # the same on every OS; fork is unsafe with AEDT's gRPC threads
 
 
-class JobState(str, enum.Enum):
+class JobState(enum.StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
     FINISHED = "finished"

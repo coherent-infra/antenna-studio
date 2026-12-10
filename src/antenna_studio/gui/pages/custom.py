@@ -134,6 +134,13 @@ class CustomPage(QWidget):
         self._set_text(example_text())
         self._show_file()
 
+    def open_text(self, text: str) -> None:
+        """Show ``text`` as a new, unsaved specification (from the assistant)."""
+        self.path = None
+        self._set_text(text)
+        self.dirty = True
+        self._show_file()
+
     def open(self, path: Path | None = None) -> None:
         if path is None:
             chosen, _ = QFileDialog.getOpenFileName(self, "Antenna specification", str(self._folder()), "JSON (*.json)")

@@ -7,7 +7,7 @@ the user config folder → built-in defaults.
 
 from __future__ import annotations
 
-import sys
+import tomllib
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
@@ -17,12 +17,6 @@ from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from antenna_studio.config import paths
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover
-    import tomli as tomllib
-
 
 _CONFIG_PATH: ContextVar[Path | None] = ContextVar("antenna_studio_config_path", default=None)
 

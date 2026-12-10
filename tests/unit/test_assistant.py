@@ -17,6 +17,7 @@ from antenna_studio.assistant.providers import (
     FALLBACK_BETA,
     PROVIDERS,
     AnthropicBackend,
+    GeminiBackend,
     OpenAICompatibleBackend,
     make_backend,
 )
@@ -92,6 +93,39 @@ class FakeOpenAI:
         )
 
 
+class FakeGemini:
+    """``models.generate_content_stream`` answering with scripted replies as real google.genai parts:
+    a thought part, then the text in two chunks, the last carrying a thought signature."""
+
+    def __init__(self, *replies: tuple[str, str], blocked: str | None = None) -> None:
+        self.replies = list(replies)
+        self.blocked = blocked
+        self.requests: list[dict[str, Any]] = []
+        self.models = SimpleNamespace(generate_content_stream=self._stream)
+
+    def _stream(self, *, model: str, contents: list[Any], config: Any) -> Any:
+        from google.genai import types
+
+        self.requests.append({"model": model, "contents": list(contents), "config": config})
+        if self.blocked:
+            fb = types.GenerateContentResponsePromptFeedback(block_reason=self.blocked)
+            return iter([SimpleNamespace(prompt_feedback=fb, candidates=None)])
+        text, finish = self.replies.pop(0)
+        half = len(text) // 2
+
+        def chunk(parts: list[Any], reason: str | None = None) -> Any:
+            cand = types.Candidate(content=types.Content(role="model", parts=parts), finish_reason=reason)
+            return SimpleNamespace(prompt_feedback=None, candidates=[cand])
+
+        return iter(
+            [
+                chunk([types.Part(text="thinking about the patch", thought=True)]),
+                chunk([types.Part(text=text[:half])]),
+                chunk([types.Part(text=text[half:], thought_signature=b"sig-123")], finish),
+            ]
+        )
+
+
 def openai_backend(key: str, *replies: tuple[str, str]) -> tuple[OpenAICompatibleBackend, FakeOpenAI]:
     client = FakeOpenAI(*replies)
     return OpenAICompatibleBackend(client, PROVIDERS[key], PROVIDERS[key].default_model or "local-model"), client
@@ -107,6 +141,10 @@ def test_a_broken_spec_is_sent_back_and_repaired_with_any_provider(kind: str) ->
     if kind == "anthropic":
         client = FakeAnthropic(*replies)
         backend = AnthropicBackend(client, "claude-opus-5-5")
+    elif kind == "gemini":
+        pytest.importorskip("google.genai")
+        client = FakeGemini(*((t, "STOP") for t, _ in replies))
+        backend = GeminiBackend(client, "gemini-4-hydrogen")
     else:
         backend, client = openai_backend(kind, *replies)
     seen: list[str] = []
@@ -115,6 +153,11 @@ def test_a_broken_spec_is_sent_back_and_repaired_with_any_provider(kind: str) ->
     assert turn.spec is not None and turn.spec["f0"] == 2.45 and turn.repairs == 1 and not turn.problems
     assert "min < value < max" in repairs[0][0]
     assert "".join(seen).endswith("The patch length is tuned.")  # streamed as it arrived
+    if kind == "gemini":
+        second = client.requests[1]["contents"][-1]
+        assert second.role == "user" and "found these problems" in second.parts[0].text
+        assert [c.role for c in backend.messages] == ["user", "model", "user", "model"]  # append-only
+        return
     second = client.requests[1]["messages"][-1]
     assert second["role"] == "user" and "found these problems" in second["content"]
     assert [m["role"] for m in backend.messages] == ["user", "assistant", "user", "assistant"]  # append-only
@@ -131,7 +174,7 @@ def test_anthropic_request() -> None:
     assert backend.messages[-1]["content"][0].type == "thinking"  # replies go back unchanged
 
 
-@pytest.mark.parametrize(("kind", "role"), [("openai", "developer"), ("gemini", "system")])
+@pytest.mark.parametrize(("kind", "role"), [("openai", "developer")])
 def test_openai_style_requests(kind: str, role: str) -> None:
     backend, client = openai_backend(kind, ("Which band?", "stop"))
     DesignChat(backend).send("A patch for Wi-Fi")
@@ -154,7 +197,7 @@ def test_a_generic_endpoint_sends_no_reasoning_effort() -> None:
         (lambda: AnthropicBackend(FakeAnthropic(("", "refusal")), "m"), r"declined.*outside the usage policy"),
         (lambda: AnthropicBackend(FakeAnthropic(("```antenna_spec\n{", "max_tokens")), "m"), "cut off"),
         (lambda: openai_backend("openai", ("", "content_filter"))[0], r"declined.*content filter"),
-        (lambda: openai_backend("gemini", ("partial", "length"))[0], "cut off"),
+        (lambda: openai_backend("openai", ("partial", "length"))[0], "cut off"),
     ],
 )
 def test_refusals_and_truncation_from_every_provider(make: Any, match: str) -> None:
@@ -172,14 +215,13 @@ def test_repairs_stop_after_the_limit() -> None:
 def test_make_backend_for_each_provider(monkeypatch: pytest.MonkeyPatch) -> None:
     pytest.importorskip("openai")
     pytest.importorskip("anthropic")
+    pytest.importorskip("google.genai")
     monkeypatch.setattr(keys, "saved_key", lambda provider: None)
-    for var in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENAI_COMPATIBLE_API_KEY"):
+    for var in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_COMPATIBLE_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "g-test")
     g = make_backend("gemini")
-    assert isinstance(g, OpenAICompatibleBackend) and g.model == "gemini-4-hydrogen"
-    assert str(g.client.base_url) == "https://generativelanguage.googleapis.com/v1beta/openai/"
-    assert g.client.api_key == "g-test"
+    assert isinstance(g, GeminiBackend) and g.model == "gemini-4-hydrogen"
     with pytest.raises(DesignInputError, match=r"no API key\. Set OPENAI_API_KEY"):
         make_backend("openai")
     monkeypatch.setattr(keys, "saved_key", lambda provider: "from-keychain" if provider == "openai" else None)
@@ -251,3 +293,36 @@ def test_cli_lists_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     rows = {line.split()[0]: line for line in out.output.splitlines()[2:6]}
     assert "keychain" in rows["gemini"] and "OPENAI_API_KEY" in rows["openai"]
     assert "anthropic *" in out.output and "(set --model)" in rows["openai-compatible"]
+
+
+# ------------------------------------------------------------------ native Gemini
+def test_gemini_request_and_signatures_are_kept() -> None:
+    pytest.importorskip("google.genai")
+    client = FakeGemini(("Which band?", "STOP"), ("Got it.", "STOP"))
+    backend = GeminiBackend(client, "gemini-4-hydrogen")
+    seen: list[str] = []
+    chat = DesignChat(backend)
+    chat.send("A patch for Wi-Fi", on_text=seen.append)
+    assert "".join(seen) == "Which band?"  # the thought part is not shown
+    req = client.requests[0]
+    assert req["model"] == "gemini-4-hydrogen" and req["config"].system_instruction == system_prompt()
+    assert req["config"].thinking_config.thinking_level.name == "HIGH"
+    reply = backend.messages[-1]
+    assert reply.role == "model" and len(reply.parts) == 3 and reply.parts[0].thought is True
+    assert reply.parts[-1].thought_signature == b"sig-123"  # sent back unchanged on the next turn
+    chat.send("2.4 GHz")
+    assert client.requests[1]["contents"][1] is reply
+
+
+@pytest.mark.parametrize(
+    ("make", "match"),
+    [
+        (lambda: FakeGemini(blocked="SAFETY"), r"declined.*Gemini blocked the request \(safety\)"),
+        (lambda: FakeGemini(("", "PROHIBITED_CONTENT")), r"declined.*prohibited_content"),
+        (lambda: FakeGemini(("```antenna_spec\n{", "MAX_TOKENS")), "cut off"),
+    ],
+)
+def test_gemini_refusals_and_truncation(make: Any, match: str) -> None:
+    pytest.importorskip("google.genai")
+    with pytest.raises(AssistantError, match=match):
+        DesignChat(GeminiBackend(make(), "gemini-4-hydrogen")).send("...")

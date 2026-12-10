@@ -304,3 +304,71 @@ def test_custom_opens_a_file(window: Any, tmp_path: Path) -> None:
     assert page.path == path and not page.dirty and page.valid and str(path) == page.file.text()
     page.editor.insertPlainText(" ")
     assert page.dirty and page.file.text().endswith("(changed)")
+
+
+# ------------------------------------------------------------------ assistant
+def test_assistant_converses_and_hands_a_checked_spec_to_custom(
+    window: Any, app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_assistant import EXAMPLE, FakeOpenAI, broken_example, fenced
+
+    from antenna_studio.assistant import providers
+    from antenna_studio.assistant.providers import PROVIDERS, OpenAICompatibleBackend
+
+    client = FakeOpenAI(("Which band?", "stop"), (fenced(broken_example()), "stop"), (fenced(EXAMPLE), "stop"))
+    made: list[tuple[str, Any]] = []
+
+    def fake_make(key: str, **kw: Any) -> Any:
+        made.append((key, kw))
+        return OpenAICompatibleBackend(client, PROVIDERS["openai"], "gpt-test")
+
+    monkeypatch.setattr(providers, "make_backend", fake_make)
+    page = window.assistant
+    page.provider.setCurrentIndex(page.provider.findData("openai"))
+    assert "sent to OpenAI" in page.notice.text()
+    page.input.setPlainText("A patch for Wi-Fi")
+    page.send()
+    settle(app, lambda: not page.busy)
+    assert made[0][0] == "openai" and page.messages[-1] == ("assistant", "Which band?")
+    assert page.input.toPlainText() == "" and not page.open_btn.isEnabled()
+    page.input.setPlainText("Write it")
+    page.send()
+    settle(app, lambda: not page.busy)
+    notes = [t for r, t in page.messages if r == "note"]
+    assert notes == ["Antenna Studio found 1 problem in the specification and sent it back to fix."]
+    assert page.spec_state.text() == "Checked" and page.open_btn.isEnabled() and page.spec_vars.rowCount() == 2
+    assert "Specification (" in page.view.toHtml()  # the block shows as a chip, not raw JSON
+    page.open_btn.click()
+    assert window.stack.currentWidget() is window.custom
+    assert window.custom.valid and window.custom.path is None and window.custom.dirty
+
+
+def test_assistant_shows_errors_in_the_conversation(
+    window: Any, app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from antenna_studio.assistant import providers
+    from antenna_studio.core.errors import DesignInputError
+
+    def no_key(key: str, **kw: Any) -> Any:
+        raise DesignInputError("OpenAI: no API key. Set OPENAI_API_KEY.")
+
+    monkeypatch.setattr(providers, "make_backend", no_key)
+    page = window.assistant
+    page.input.setPlainText("hello")
+    page.send()
+    assert page.status.text() == "Not sent" and page.messages[-1] == ("note", "OpenAI: no API key. Set OPENAI_API_KEY.")
+    assert page.input.toPlainText() == "hello"  # kept, to send again once a key is set
+
+    class Failing:
+        provider, model, messages = "openai", "m", []
+
+        def add_user(self, text: str) -> None: ...
+
+        def reply(self, system: str, on_text: Any) -> Any:
+            raise RuntimeError("connection reset")
+
+    monkeypatch.setattr(providers, "make_backend", lambda key, **kw: Failing())
+    page.send()
+    settle(app, lambda: not page.busy)
+    assert page.status.text() == "Not answered" and page.messages[-1] == ("note", "connection reset")
+    assert page.send_btn.isEnabled()

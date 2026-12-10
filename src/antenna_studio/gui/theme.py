@@ -88,6 +88,9 @@ QTableWidget {{ background: #ffffff; border: 1px solid {RULE}; border-radius: 8p
 QTableWidget::item {{ padding: 6px 10px; border-bottom: 1px solid {RULE}; }}
 QHeaderView::section {{ background: {SOFT}; color: {MUTED}; font-size: 11.5px; font-weight: 500; border: none;
     border-bottom: 1px solid #c5ccd3; padding: 7px 10px; }}
+QPlainTextEdit {{ background: #ffffff; border: 1px solid {RULE}; border-radius: 6px; padding: 6px;
+    font-size: 13px; selection-background-color: {ACCENT}; selection-color: #ffffff; }}
+QPlainTextEdit:focus {{ border: 1px solid {ACCENT}; }}
 QPlainTextEdit#console {{ background: #fbfcfd; border: 1px solid {RULE}; border-radius: 6px;
     font-family: "Consolas", monospace; font-size: 11.5px; color: {INK}; padding: 6px; }}
 QProgressBar {{ border: none; background: #e9edf0; border-radius: 3px; height: 6px; text-align: center; }}

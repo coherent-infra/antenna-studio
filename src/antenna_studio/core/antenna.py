@@ -8,7 +8,7 @@ registers through the ``antenna_studio.antennas`` entry point) exposing a module
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from antenna_studio.tuning.base import Tuner
 
 
-class Family(str, Enum):
+class Family(StrEnum):
     MICROSTRIP = "microstrip"
     WIRE = "wire and printed"
     WIDEBAND = "wideband"
@@ -29,7 +29,7 @@ class Family(str, Enum):
     TRAVELLING_WAVE = "travelling wave"
 
 
-class SubstrateUse(str, Enum):
+class SubstrateUse(StrEnum):
     REQUIRED = "required"  # printed antenna: must have a substrate
     OPTIONAL = "optional"  # printed on a substrate, or built in free space
     NONE = "none"  # all-metal antenna; a substrate is ignored

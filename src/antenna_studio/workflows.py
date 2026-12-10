@@ -406,10 +406,12 @@ def run(
             result.files.append(save_response_csv(result.response, ctx.out_dir / "s11.csv"))
         summary_path = ctx.out_dir / "result.json"
         result.files.append(summary_path)
-        summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+        summary = result.summary()  # one summary, so result.json and the report agree
+        summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         if result.response is not None:
             _write_report(ctx.out_dir, result.files)
-            summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+            summary["files"] = [str(f) for f in result.files]
+            summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         log.info("run finished in %.0f s", ctx.elapsed_s)
     return result
 
@@ -597,10 +599,12 @@ def run_custom(
             result.files.append(save_response_csv(result.response, ctx.out_dir / "s11.csv"))
         summary_path = ctx.out_dir / "result.json"
         result.files.append(summary_path)
-        summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+        summary = result.summary()  # one summary, so result.json and the report agree
+        summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         if result.response is not None:
             _write_report(ctx.out_dir, result.files)
-            summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+            summary["files"] = [str(f) for f in result.files]
+            summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         log.info("run finished in %.0f s", ctx.elapsed_s)
     return result
 
@@ -875,9 +879,11 @@ def run_project(
         result.files.append(ctx.project_path)
         summary_path = ctx.out_dir / "result.json"
         result.files.append(summary_path)
-        summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+        summary = result.summary()  # one summary, so result.json and the report agree
+        summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         if r is not None:
             _write_report(ctx.out_dir, result.files)
-            summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+            summary["files"] = [str(f) for f in result.files]
+            summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         log.info("run finished in %.0f s", ctx.elapsed_s)
     return result

@@ -46,7 +46,7 @@ ones set resonance and match, and tunes them.
   Commercial and Student editions are detected automatically.
   - AEDT **2022 R2 or newer**: supported on Windows and Linux, graphical or headless.
   - AEDT **2022 R1**: Windows only, through the older PyAEDT API (see below).
-- **Python 3.10 or newer**; 3.12+ recommended (the newest PyAEDT releases require it).
+- **Python 3.11 or newer**; 3.12+ recommended (the newest PyAEDT releases require it).
 - Windows 10/11 or Linux (including HPC clusters, in headless mode).
 
 Synthesis, previews and the specification checker work **without** AEDT.
@@ -92,8 +92,9 @@ Choose an antenna, its frequency, board and parameters; the starting dimensions 
 the geometry update as you type. Build, Solve and Tune run in the background with a live log and
 can be cancelled; the result links to the design report. Tune project opens your own `.aedt` file,
 lists its variables to tick, and tunes a copy. Custom edits a JSON specification with a check and a
-preview as you type. Runs lists every run folder, and Settings chooses the AEDT installation, the
-projects folder and the assistant's provider.
+preview as you type. Assistant talks through a design with an AI model and hands the checked
+specification to Custom. Runs lists every run folder, and Settings chooses the AEDT installation,
+the projects folder and the assistant's provider.
 
 **Command line**
 
@@ -152,7 +153,7 @@ print(model.bounds())
 *Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
 `tune` for all 17 types (`antenna-studio list` shows which build in HFSS and which are
 verified), `tune-project`, custom antennas, design reports, the AI assistant, and the desktop app's
-Design, Tune project, Custom, Runs and Settings pages. What comes next is on the [roadmap](docs/roadmap.md).*
+Design, Tune project, Custom, Assistant, Runs and Settings pages. What comes next is on the [roadmap](docs/roadmap.md).*
 
 ---
 

@@ -18,7 +18,7 @@ the rules that keep the code testable.
 
 | Concern | Choice |
 |---|---|
-| Language | Python 3.10+ (3.12+ recommended: the newest PyAEDT releases need it) |
+| Language | Python 3.11+ (3.12+ recommended: the newest PyAEDT releases need it) |
 | Solver API | PyAEDT (`pyaedt` on PyPI, imported as `ansys.aedt.core`), behind an adapter; the older `pyaedt` 0.6–0.8 API for AEDT 2022 R1 |
 | Data models | Pydantic v2, pydantic-settings |
 | CLI | Typer |
@@ -161,8 +161,10 @@ specification format. When a reply holds a specification, Antenna Studio checks 
 `custom.build.load` and sends any problems back for a corrected version, at most twice
 (`chat.py`). Providers are backends that keep their own history (`providers.py`): Anthropic
 through its SDK (Claude Opus 5.5, adaptive thinking, the system prompt cached, server-side
-fallback; replies go back unchanged, thinking blocks included), and OpenAI, Gemini and any
-OpenAI-compatible service through the OpenAI SDK's Chat Completions API. A new provider is one
+fallback; replies go back unchanged, thinking blocks included), Gemini through Google's SDK
+(every reply part, thought signatures included, goes back unchanged), and OpenAI and any
+OpenAI-compatible service through the OpenAI SDK's Chat Completions API. The desktop app's
+Assistant page runs the same conversation on a worker thread. A new provider is one
 `Provider` entry, or one backend class if it has no OpenAI-compatible API. Keys: one per provider in
 the OS keychain (`keyring`), else the provider's environment variable.
 

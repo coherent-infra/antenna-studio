@@ -3,9 +3,9 @@
 Each provider is a backend that keeps its own conversation history and streams one reply at a time:
 
 - ``anthropic`` (Claude), through Anthropic's official SDK;
-- ``openai``, ``gemini`` and ``openai-compatible`` (OpenRouter, Mistral, DeepSeek, Groq, a local
-  Ollama or LM Studio server, ...), through the OpenAI SDK's Chat Completions API. Google documents
-  an OpenAI-compatible endpoint for Gemini, so one adapter covers all of them.
+- ``gemini``, through Google's official SDK (``google-genai``);
+- ``openai`` and ``openai-compatible`` (OpenRouter, Mistral, DeepSeek, Groq, a local Ollama or
+  LM Studio server, ...), through the OpenAI SDK's Chat Completions API.
 
 The design conversation itself (system prompt, specification check, repair loop) is the same for
 every provider; see :mod:`antenna_studio.assistant.chat`.
@@ -62,14 +62,7 @@ PROVIDERS: dict[str, Provider] = {
         Provider(
             "openai", "OpenAI", "gpt-6.2-astra", "OPENAI_API_KEY", system_role="developer", reasoning_effort="high"
         ),
-        Provider(
-            "gemini",
-            "Google Gemini",
-            "gemini-4-hydrogen",
-            "GEMINI_API_KEY",
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            reasoning_effort="high",
-        ),
+        Provider("gemini", "Google Gemini", "gemini-4-hydrogen", "GEMINI_API_KEY"),
         Provider(
             "openai-compatible",
             "Other (OpenAI-compatible endpoint)",
@@ -131,7 +124,68 @@ class AnthropicBackend:
         return Reply(text)
 
 
-# ------------------------------------------------------------------ OpenAI-compatible (OpenAI, Gemini, others)
+# ------------------------------------------------------------------ Google Gemini
+GEMINI_REFUSALS = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "RECITATION"}
+
+
+class GeminiBackend:
+    """Gemini through Google's SDK (``generate_content_stream``). Every part of the reply, including
+    thought parts and thought signatures, goes back into the history unchanged: Gemini rejects a
+    conversation whose signatures were dropped (finish reason MISSING_THOUGHT_SIGNATURE)."""
+
+    provider = "gemini"
+
+    def __init__(self, client: Any, model: str, thinking_level: str = "HIGH") -> None:
+        self.client, self.model, self.thinking_level = client, model, thinking_level
+        self.messages: list[Any] = []  # google.genai.types.Content
+
+    def add_user(self, text: str) -> None:
+        from google.genai import types
+
+        self.messages.append(types.Content(role="user", parts=[types.Part.from_text(text=text)]))
+
+    def reply(self, system: str, on_text: TextSink | None) -> Reply:
+        from google.genai import types
+
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            thinking_config=types.ThinkingConfig(thinking_level=getattr(types.ThinkingLevel, self.thinking_level)),
+        )
+        parts: list[Any] = []
+        finish: str = ""
+        finish_message = ""
+        blocked = ""
+        for chunk in self.client.models.generate_content_stream(
+            model=self.model, contents=self.messages, config=config
+        ):
+            feedback = getattr(chunk, "prompt_feedback", None)
+            if feedback is not None and getattr(feedback, "block_reason", None):
+                blocked = _enum_name(feedback.block_reason)
+            for cand in (getattr(chunk, "candidates", None) or [])[:1]:
+                content = getattr(cand, "content", None)
+                for part in (getattr(content, "parts", None) or []) if content is not None else []:
+                    parts.append(part)  # kept whole: text, thought flag and signature
+                    if getattr(part, "text", None) and not getattr(part, "thought", False) and on_text is not None:
+                        on_text(part.text)
+                if getattr(cand, "finish_reason", None):
+                    finish = _enum_name(cand.finish_reason)
+                    finish_message = getattr(cand, "finish_message", None) or finish_message
+        self.messages.append(types.Content(role="model", parts=parts))
+        text = "".join(p.text for p in parts if getattr(p, "text", None) and not getattr(p, "thought", False))
+        if blocked:
+            return Reply(text, "refusal", f"Gemini blocked the request ({blocked.lower()})")
+        if finish in GEMINI_REFUSALS:
+            return Reply(text, "refusal", finish_message or f"Gemini stopped the reply ({finish.lower()})")
+        if finish == "MAX_TOKENS":
+            return Reply(text, "length")
+        return Reply(text)
+
+
+def _enum_name(value: Any) -> str:
+    return str(getattr(value, "name", value)).split(".")[-1].upper()
+
+
+# ------------------------------------------------------------------ OpenAI-compatible (OpenAI, others)
 class OpenAICompatibleBackend:
     """Chat Completions, streamed. The history is plain text turns; the system prompt is sent first on
     every request (providers cache a repeated prefix themselves)."""
@@ -187,6 +241,18 @@ def make_backend(
     if not chosen:
         raise DesignInputError(f"{p.label}: name the model (--model, or [assistant] model in config.toml)")
     secret = api_key or saved_key(key) or (os.environ.get(p.env_key) if p.env_key else None)
+    if key == "gemini":
+        try:
+            from google import genai
+        except ImportError:
+            raise NotAvailableYetError(_EXTRA) from None
+        secret = secret or os.environ.get("GOOGLE_API_KEY")  # Google's SDK reads either name
+        if not secret:
+            raise DesignInputError(
+                "Google Gemini: no API key. Set GEMINI_API_KEY, or save one with "
+                "`antenna-studio assistant set-key --provider gemini`."
+            )
+        return GeminiBackend(genai.Client(api_key=secret), chosen)
     if key == "anthropic":
         try:
             import anthropic

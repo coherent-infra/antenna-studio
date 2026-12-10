@@ -20,7 +20,7 @@ antenna-studio assistant --provider gemini                # or set a default (be
 |---|---|---|---|
 | Anthropic (Claude) | `anthropic` | `claude-opus-5-5` | `ANTHROPIC_API_KEY`, `ant auth login`, or the keychain |
 | OpenAI | `openai` | `gpt-6.2-astra` | `OPENAI_API_KEY` or the keychain |
-| Google Gemini | `gemini` | `gemini-4-hydrogen` | `GEMINI_API_KEY` or the keychain |
+| Google Gemini | `gemini` | `gemini-4-hydrogen` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) or the keychain |
 | Any OpenAI-compatible service | `openai-compatible` | name it with `--model` | `OPENAI_COMPATIBLE_API_KEY` or the keychain; none for local servers |
 
 `--model` picks another of the provider's models (for example `--model gemini-4-carbon`, Google's
@@ -44,6 +44,13 @@ model = "gemini-4-carbon"        # optional; the provider's default when left ou
 
 Models differ in how well they write consistent geometry. Whichever you use, every specification
 goes through the same checker before it is saved (below).
+
+## In the desktop app
+
+The Assistant page has the same conversation: choose the provider and model, save a key, and talk
+through the design. When a reply holds a specification that passes the check, the panel beside
+the conversation shows it, and **Open in Custom** puts it in the Custom page, unsaved, to review,
+save and tune.
 
 ## API keys
 
@@ -74,6 +81,8 @@ report are what show whether the antenna works.
 
 - Anthropic: Anthropic's SDK, streamed, adaptive thinking at high effort, the fixed instructions
   cached, and server-side fallback if a request is declined.
-- OpenAI, Gemini and OpenAI-compatible services: the OpenAI SDK's Chat Completions API, streamed.
-  OpenAI and Gemini are asked for high reasoning effort; Gemini is reached through the
-  OpenAI-compatible endpoint Google documents.
+- Google Gemini: Google's SDK (`google-genai`), streamed, at high thinking level. Every part of
+  each reply, including Gemini's thought signatures, is sent back unchanged on the next turn, as
+  Gemini requires.
+- OpenAI and OpenAI-compatible services: the OpenAI SDK's Chat Completions API, streamed. OpenAI is
+  asked for high reasoning effort.

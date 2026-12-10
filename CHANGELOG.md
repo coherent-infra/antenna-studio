@@ -99,10 +99,17 @@ versions follow [Semantic Versioning](https://semver.org/).
   range, tune a copy) and Custom page (edit a JSON specification with a check and a geometry preview
   as you type, save it, and build, solve or tune it). The run panel (live log, solve counter,
   cancel, result and report) is shared by every page.
+- Desktop app: Assistant page (provider, model and key; a streamed conversation on a worker
+  thread; the checked specification shown beside it and opened in the Custom page).
+- The assistant reaches Gemini through Google's own SDK (`google-genai`, in the `ai` extra), keeping
+  Gemini's thought signatures across turns, instead of the OpenAI-compatible endpoint.
 - Every tuner states its requirements as data (`checks()`), shown as the report's requirements
   table and stored in `result.json`.
 
 ### Changed
+- Python 3.11 or newer is now required (3.10 reached end of life in October 2026, and Google's
+  SDK needs 3.11). AEDT 2022 R1 is still covered: the `aedt-2022r1` extra resolves to PyAEDT 0.8,
+  which supports Python 3.11.
 - Patch array synthesis: a corporate feed whose 50 ohm element branches are whole
   half-wavelengths from each feed point, joined through 70.7 ohm quarter-wave transformers, so
   the input maps to the element impedance in closed form and the tuner sets the inset from the

@@ -3,7 +3,7 @@
 PyAEDT is published on PyPI as ``pyaedt``. Its API exists in two forms:
 
 * **current** (pyaedt 0.10 and later, imported as ``ansys.aedt.core``): maintained, needs AEDT
-  2022 R2 or newer. Release 0.18 onwards supports Python 3.10+; 1.11 onwards needs Python 3.12+.
+  2022 R2 or newer. 1.11 onwards needs Python 3.12+.
 * **older** (pyaedt 0.6-0.8, imported as ``pyaedt``): the only option for AEDT 2022 R1, Windows only.
 
 Between the two, keyword names changed (``projectname`` → ``project``, ``specified_version`` →

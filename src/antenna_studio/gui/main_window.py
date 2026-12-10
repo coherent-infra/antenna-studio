@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 import antenna_studio
+from antenna_studio.gui.pages.assistant import AssistantPage
 from antenna_studio.gui.pages.custom import CustomPage
 from antenna_studio.gui.pages.design import DesignPage
 from antenna_studio.gui.pages.project import ProjectPage
@@ -33,6 +34,7 @@ class MainWindow(QMainWindow):
         self.design = DesignPage(self.bridge)
         self.project = ProjectPage(self.bridge)
         self.custom = CustomPage(self.bridge)
+        self.assistant = AssistantPage()
         self.runs = RunsPage()
         self.settings = SettingsPage(config_file)
 
@@ -55,6 +57,7 @@ class MainWindow(QMainWindow):
             ("Design", self.design),
             ("Tune project", self.project),
             ("Custom", self.custom),
+            ("Assistant", self.assistant),
             ("Runs", self.runs),
             ("Settings", self.settings),
         )
@@ -73,6 +76,12 @@ class MainWindow(QMainWindow):
         self.nav.button(0).setChecked(True)
         self.stack.currentChanged.connect(lambda i: self.nav.button(i).setChecked(True))
         self.statusBar().showMessage(self._aedt_status())
+        self.assistant.spec_ready.connect(self._open_spec)
+
+    def _open_spec(self, text: str) -> None:
+        """A specification from the assistant opens, unsaved, in the Custom page."""
+        self.custom.open_text(text)
+        self.stack.setCurrentWidget(self.custom)
 
     def _aedt_status(self) -> str:
         from antenna_studio.config.settings import load_settings

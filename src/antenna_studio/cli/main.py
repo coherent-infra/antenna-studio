@@ -557,6 +557,12 @@ def _api_errors() -> tuple[tuple[type[BaseException], ...], tuple[type[BaseExcep
             continue
         auth.append(mod.AuthenticationError)
         other.append(mod.APIError)
+    try:
+        from google.genai import errors as genai_errors
+    except ImportError:
+        pass
+    else:
+        other.append(genai_errors.APIError)  # Google reports a bad key as a client error, with its message
     return tuple(auth), tuple(other)
 
 
@@ -785,8 +791,8 @@ def doctor_cmd(config: ConfigOpt = None, as_json: JsonOpt = False) -> None:
     )
     typer.secho(f"Antenna Studio {report['antenna_studio']}", bold=True)
     ok(f"Python {report['python']} on {report['platform']}")
-    if sys.version_info < (3, 10) or sys.version_info >= (3, 14):
-        warn("Python outside 3.10-3.13: PyAEDT may not support it yet")
+    if sys.version_info >= (3, 14):
+        warn("Python newer than 3.13: PyAEDT may not support it yet")
     if backend:
         ok(f"{backend.name} {backend.version}")
     else:
