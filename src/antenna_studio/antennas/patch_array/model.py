@@ -19,7 +19,7 @@ from antenna_studio.constants import INSET_GAP_MM
 from antenna_studio.core.geometry import Box, Model, Polygon, Rectangle, Shape, Variable
 from antenna_studio.core.models import SubstrateSpec, SynthesisResult
 
-OVERLAP = 0.1  # mm a joining strip reaches into the next one, so the pieces unite
+OVERLAP = "ovl"  # a joining strip reaches into the next piece, so the pieces unite
 STEM = "(branch - (arr_d/2 - tl) - inset_y)"
 
 
@@ -47,6 +47,7 @@ def build_model(f0_ghz: float, sub: SubstrateSpec, d: SynthesisResult) -> Model:
     mat = substrate_material(sub)
     variables = [
         Variable("sub_h", sub.h_mm, description="substrate thickness"),
+        Variable("ovl", 0.1, description="overlap of joined strips, so they unite"),
         Variable("patch_W", d["patch_W_mm"], description="patch width"),
         Variable("patch_L", d["patch_L_mm"], description="patch length (sets resonance)"),
         Variable(

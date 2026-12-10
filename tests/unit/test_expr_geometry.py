@@ -161,3 +161,15 @@ def test_patch_model_matches_synthesis_and_layout() -> None:
 def test_patch_model_keeps_a_valid_inset_when_synthesis_gives_none() -> None:
     m = registry.get("patch").model(f0=2.4, substrate="Custom", er=1.2, tand=0.0, h=0.2)
     assert m.values()["inset_y"] >= 0.02 * m.values()["patch_L"]
+
+
+def test_bare_offsets_find_numbers_added_to_lengths() -> None:
+    lengths = {"Rd", "W", "t_len"}
+    assert ex.bare_offsets("Rd + 0.5", lengths) == [0.5]
+    assert ex.bare_offsets("-(Rd - 2)", lengths) == [2.0]
+    assert ex.bare_offsets("1 - Rd + Rd*0.9", lengths) == [1.0]
+    assert ex.bare_offsets("t_len + ovl", lengths) == []
+    assert ex.bare_offsets("0.5*W + Rd", lengths) == []  # a scaled length is fine
+    assert ex.bare_offsets("(exp(rn*0.5) - 1)/(exp(rn) - 1)", lengths) == []  # dimensionless
+    assert ex.bare_offsets("Rd + 0", lengths) == []
+    assert ex.bare_offsets(2.0, lengths) == []

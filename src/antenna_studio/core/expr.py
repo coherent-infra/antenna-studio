@@ -31,6 +31,7 @@ _UNARY: dict[type[ast.unaryop], Callable[[float], float]] = {ast.UAdd: operator.
 # Functions HFSS also understands, so an expression means the same thing in both places.
 FUNCTIONS: dict[str, Callable[..., float]] = {
     "sqrt": math.sqrt,
+    "exp": math.exp,
     "sin": math.sin,
     "cos": math.cos,
     "tan": math.tan,
@@ -60,6 +61,44 @@ def names(expr: Expr) -> set[str]:
         for n in ast.walk(_parse(expr))
         if isinstance(n, ast.Name) and n.id not in FUNCTIONS and n.id not in CONSTANTS
     }
+
+
+def bare_offsets(expr: Expr, lengths: set[str]) -> list[float]:
+    """Plain numbers added to or subtracted from a length (``"Rd + 0.5"``).
+
+    Python reads them in millimetres like the variables, but HFSS reads a unitless number inside
+    an expression that has units in metres (0.5 m), so such a model draws wrongly in HFSS. Use a
+    variable for the offset instead. Numbers that scale (``0.5*W``) or sit inside a dimensionless
+    sum (``exp(rn) - 1``) are fine.
+    """
+    if not isinstance(expr, str):
+        return []
+
+    def has_length(node: ast.AST) -> bool:
+        if isinstance(node, ast.Call):  # functions take dimensionless arguments
+            return False
+        if isinstance(node, ast.Name):
+            return node.id in lengths
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult | ast.Div):
+            return has_length(node.left) != has_length(node.right)
+        return any(has_length(c) for c in ast.iter_child_nodes(node))
+
+    def number(node: ast.AST) -> float | None:
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+            v = number(node.operand)
+            return None if v is None else -v
+        if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
+            return float(node.value)
+        return None
+
+    found = []
+    for n in ast.walk(_parse(expr)):
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add | ast.Sub):
+            for side, other in ((n.left, n.right), (n.right, n.left)):
+                v = number(side)
+                if v is not None and v != 0 and has_length(other):
+                    found.append(v)
+    return found
 
 
 def evaluate(expr: Expr, values: Mapping[str, Number]) -> float:

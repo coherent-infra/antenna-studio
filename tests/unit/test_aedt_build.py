@@ -241,7 +241,7 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     assert "HFSS" in listing.output
     rows = {line.split()[0]: line.split() for line in listing.output.splitlines()[2:] if line.strip()}
     assert "verified" in rows["patch"]
-    assert "unverified" in rows["patch_array"]
+    assert "unverified" in rows["vivaldi"]
     assert "verified" not in rows["horn"] and "unverified" not in rows["horn"]
 
 
@@ -310,13 +310,13 @@ def test_runs_report_their_verification(fake_aedt: dict[str, Any], tmp_path: Pat
     assert summary["verification"]["status"] == "verified"
     assert "not been verified" not in (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
 
-    req = registry.get("patch_array").request(f0=2.4, substrate="FR4", h=1.6, n_elements=4)
+    req = registry.get("vivaldi").request(f0=2.4, substrate="FR4", h=1.6)
     res = workflows.run(req, settings, mode="build")
     summary = json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))
     assert summary["verification"] == {
-        "variant": "patch_array-1x4",
+        "variant": "vivaldi",
         "status": "unverified",
-        "detail": verification.lookup("patch_array-1x4").detail,
+        "detail": verification.lookup("vivaldi").detail,
     }
     log = (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
-    assert "patch_array-1x4 has not been verified in a real HFSS solve yet" in log
+    assert "vivaldi has not been verified in a real HFSS solve yet" in log

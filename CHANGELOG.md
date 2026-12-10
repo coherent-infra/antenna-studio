@@ -32,6 +32,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   the usual CP specification. The slot tuner sets slot length, feed offset and stub length from
   the impedance where the feed crosses the slot.
 - Solve plans can keep fields at every sweep point, for far-field quantities over frequency.
+- Vivaldi and BSFA: HFSS models and tuners. The Vivaldi tuner scales the antenna so the lower
+  -10 dB edge sits at f0, then searches the flare shape for the match over f0 to 3 f0; a trial
+  that HFSS refuses (the Student mesh limit, say) counts as a rejected move. The BSFA tuner
+  centres the band-stop notch on f0 with the stub length and requires the band around the notch
+  to be matched.
+- Model validation rejects variable names HFSS predefines (such as `g0`), and plain numbers added
+  to a length in an expression, which HFSS reads in metres.
 - HFSS verification status per antenna variant (`antenna-studio list`, run logs, `result.json`,
   docs/verification.md): what has been confirmed in a real HFSS solve, and what still needs a
   full licence to confirm.
@@ -51,6 +58,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   Its synthesis reference values change accordingly.
 
 ### Fixed
+- CP patch, slot and patch array: the small overlaps that join feed strips were written as plain
+  numbers in HFSS expressions, which HFSS reads in metres, so the strips were drawn 100 mm too
+  long (and the array's tees 100 mm out of place). They are now a model variable. The CP patch was
+  re-verified, and the slot and both patch arrays now tune and verify in HFSS.
 - Unit tests no longer see an AEDT installed on the machine running them.
 - `--json` output is no longer mixed with PyAEDT's console messages.
 - Non-graphical sessions save the project before closing it, so solved results are kept.

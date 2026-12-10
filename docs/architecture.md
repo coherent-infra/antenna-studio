@@ -97,6 +97,15 @@ that minimum, and a quarter-wave transformer is set from the edge resistance at 
 `tuning/slot.py` de-embeds the input impedance to where
 the feed crosses the slot and sets the slot length from the resistance peak, the feed offset
 from the cos² coupling law and the open stub from the reactance.
+`tuning/wideband.py` (Vivaldi) scales the antenna so the lower -10 dB edge sits at f0, then
+runs a coordinate search over the shape variables on the mean dB by which S11 rises above
+-12 dB across the band; a trial solve that HFSS refuses counts as a rejected move.
+`tuning/notch.py` (BSFA) centres the band-stop notch with the stub length, (Ls + c0) scaling as
+1 / f_notch, and requires the band on both sides of the notch to be matched.
+
+Model expressions follow HFSS: a plain number inside an expression that also has a length
+variable is read in metres by HFSS, so offsets are model variables, and model validation
+rejects plain offsets and the names HFSS predefines.
 
 Wire rods are drawn as 12-sided prisms: AEDT's mesher crashed on a Yagi with five true curved
 rods and meshed the faceted version without trouble.

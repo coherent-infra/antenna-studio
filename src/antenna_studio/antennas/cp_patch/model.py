@@ -26,7 +26,7 @@ from antenna_studio.core.models import SubstrateSpec, SynthesisResult
 from antenna_studio.core.transmission_lines import eps_eff_ms, microstrip_width_mm
 
 CUT = "(cut_r*patch_L)"
-OVERLAP = 0.1  # mm a feed strip reaches into the next piece, so the pieces unite
+OVERLAP = "ovl"  # a joining strip reaches into the next piece, so the pieces unite
 ZT_RANGE = (28.0, 120.0)  # realisable transformer impedances (ohm); the widest still clears the cut corners
 
 LEAD_MIN_MM = 2.0
@@ -70,6 +70,7 @@ def build_model(f0_ghz: float, sub: SubstrateSpec, d: SynthesisResult) -> Model:
     mat = substrate_material(sub)
     variables = (
         Variable("sub_h", sub.h_mm, description="substrate thickness"),
+        Variable("ovl", 0.1, description="overlap of joined strips, so they unite"),
         Variable("patch_L", d["patch_L_mm"], description="patch side (sets the CP frequency)"),
         Variable("cut_r", d["cut_ratio"], unit="", description="corner leg / patch side (sets the axial ratio)"),
         Variable("feed_w", d["feed_width_mm"], description="50 ohm microstrip width"),

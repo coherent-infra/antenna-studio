@@ -16,13 +16,14 @@ from antenna_studio.core.geometry import Box, Model, Polygon, Rectangle, Variabl
 from antenna_studio.core.models import SubstrateSpec, SynthesisResult
 
 SUB_X = "(slot_L + 2*feed_x + board_m)"
-OVERLAP = 0.1  # mm the 50 ohm feed reaches into the transformer, so the two unite
+OVERLAP = "ovl"  # a joining strip reaches into the next piece, so the pieces unite
 
 
 def build_model(f0_ghz: float, sub: SubstrateSpec, d: SynthesisResult) -> Model:
     mat = substrate_material(sub)
     variables = (
         Variable("sub_h", sub.h_mm, description="substrate thickness"),
+        Variable("ovl", 0.1, description="overlap of joined strips, so they unite"),
         Variable("slot_L", d["slot_L_mm"], description="slot length (sets resonance)"),
         Variable("slot_W", d["slot_W_mm"], description="slot width"),
         Variable("feed_x", d["feed_offset_mm"], description="feed offset from the slot centre (sets the resistance)"),

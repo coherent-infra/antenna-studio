@@ -28,6 +28,13 @@ VACUUM = "vacuum"
 BUILTIN_MATERIALS = frozenset({PEC, VACUUM})
 
 
+# Names HFSS predefines (constants and functions): a design variable with one of these names
+# is refused at creation time, and every expression that uses it then fails.
+AEDT_RESERVED = frozenset(
+    {"pi", "e", "c0", "e0", "u0", "z0", "g0", "boltz", "x", "y", "z", "r", "phi", "theta", "rho", "freq", "time"}
+)
+
+
 @dataclass(frozen=True)
 class Variable:
     name: str
@@ -251,6 +258,9 @@ class Model:
         dupes = {n for n in names if names.count(n) > 1}
         if dupes:
             raise DesignInputError(f"{self.name}: duplicate variable(s) {sorted(dupes)}")
+        taken = sorted(n for n in names if n.lower() in AEDT_RESERVED)
+        if taken:
+            raise DesignInputError(f"{self.name}: variable name(s) {taken} are predefined in HFSS")
         shape_names = [s.name for s in self.shapes]
         if len(set(shape_names)) != len(shape_names):
             raise DesignInputError(f"{self.name}: duplicate shape names")
@@ -278,11 +288,18 @@ class Model:
             if isinstance(s, Polygon) and any(len(h) < 3 for h in s.holes):
                 raise DesignInputError(f"{self.name}: polygon {s.name!r} has a hole with fewer than 3 points")
         vals = self.values()
+        lengths = {v.name for v in self.variables if v.unit}
         for owner, e in self.expressions():
             unknown = ex.names(e) - set(vals)
             if unknown:
                 raise DesignInputError(f"{self.name}: {owner} refers to unknown variable(s) {sorted(unknown)}")
             ex.evaluate(e, vals)
+            bare = ex.bare_offsets(e, lengths)
+            if bare:
+                raise DesignInputError(
+                    f"{self.name}: {owner} adds the plain number(s) {bare} to a length in {e!r}; HFSS would read "
+                    "them in metres. Use a variable for the offset."
+                )
         for s in self.shapes:
             if isinstance(s, Box):
                 if any(ex.evaluate(d, vals) <= 0 for d in s.size):

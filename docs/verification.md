@@ -25,9 +25,9 @@ complete: anyone with a full HFSS licence can solve it.
 | Variant | Status | Verifying run, or what is missing |
 |---|---|---|
 | `patch` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.408 GHz, S11 -16.5 dB |
-| `cp_patch` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, axial ratio 0.45 dB RHCP and S11 -11.8 dB at 2.400 GHz |
-| `patch_array-1x2` | unverified | builds and solves in AEDT 2025 R2 Student (2026-12-09) but does not tune yet: at 2.4 GHz on FR4 1.6 mm the patches resonate near f0 but match poorly (S11 about -4.7 dB there), and the deepest dip is a feed-network resonance near 1.8 GHz, which the tuner refuses to chase. The feed network needs work (see the roadmap). |
-| `patch_array-1x4` | unverified | builds in HFSS; solving it needs more mesh (about 66,000 elements at 2.4 GHz on FR4) than the Ansys Student licence allows, so it needs a full licence. It shares the 1x2's feed design, which does not tune yet. |
+| `cp_patch` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, axial ratio 1.43 dB RHCP and S11 -13.5 dB at 2.400 GHz |
+| `patch_array-1x2` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 5 solves, 2.409 GHz, S11 -20.1 dB (-17.5 dB at 2.400 GHz) |
+| `patch_array-1x4` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.400 GHz, S11 -25.5 dB |
 | `ebg_patch` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 7 solves, 2.403 GHz, S11 -17.7 dB, peak gain 3.50 -> 3.72 dBi |
 | `dipole-wire` | verified | AEDT 2025 R2 Student, 2026-12-09: 2.4 GHz; 2 solves, 2.393 GHz, S11 -16.9 dB |
 | `dipole-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.389 GHz, S11 -60.6 dB |
@@ -35,7 +35,9 @@ complete: anyone with a full HFSS licence can solve it.
 | `monopole-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 1 solve, S11 -12.4 dB at 2.4 GHz, -10 dB band 1.68-2.85 GHz |
 | `yagi-wire` | verified | AEDT 2025 R2 Student, 2026-12-09: 3 directors, 2.4 GHz; 2 solves, 2.414 GHz, S11 -24.3 dB |
 | `yagi-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 3 directors, 2.4 GHz; 3 solves, 2.409 GHz, S11 -15.3 dB |
-| `slot` | unverified | builds and solves in AEDT 2025 R2 Student (2026-12-10) but does not tune yet: on FR4 1.6 mm at 2.4 GHz the slot resonates at f0 and the stub cancels the reactance, but the feed offset runs out at about 150 ohm, and the transformer step diverges because the crossing impedance is de-embedded with an ideal-line model (best: S11 -14 dB at 2.58 GHz). See the roadmap. |
+| `bsfa` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): on FR4 1.6 mm the stubs put the notch at 5.49 GHz (S11 -1.2 dB) in 2 solves, but the UWB band around it is not matched (S11 -5 to -8 dB from 3.1 to 6.5 GHz; matched only from 6.9 GHz). The half-disc and ground need tuning for the band, which the stub tuner does not do yet. |
+| `vivaldi` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10) but misses its targets: on FR4 1.6 mm at 2.4 GHz the synthesized flare is too small (lower -10 dB edge about 3 GHz even at 2x size), and the best shape covers about 76% of 2.4-7.2 GHz with a worst in-band point of -7.5 dB (targets 90% and -8 dB). Larger boards exceed the Student mesh limit; it needs a full licence or a wider flare in the synthesis. |
+| `slot` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 6 solves, 2.423 GHz, S11 -30.6 dB (-23.8 dB at 2.400 GHz) |
 
 ## How to verify a variant
 
