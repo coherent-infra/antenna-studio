@@ -44,13 +44,14 @@ def test_model_is_valid_drawable_and_tunable(key: str, kw: dict[str, Any], f0: f
     req = a.request(f0=f0, **kw)
     model = a.model(req)
     tuner = a.tuner(req, model)
-    knobs = [tuner.length_var] + ([tuner.match.var] if tuner.match else [])
+    knobs = tuner.knobs
     for k in knobs:
         model.variable(k)  # the tuner's knobs exist
     check_tunable(model, knobs)  # and never move a port
-    if tuner.match is not None:
-        lo, hi = tuner.match.bounds(model.values())
-        assert lo <= model.values()[tuner.match.var] <= hi, "the starting match value is inside its bounds"
+    match = getattr(tuner, "match", None)
+    if match is not None:
+        lo, hi = match.bounds(model.values())
+        assert lo <= model.values()[match.var] <= hi, "the starting match value is inside its bounds"
     h = FakeHfss()
     render(h, model)
     assert "lumped_port" in h.names()

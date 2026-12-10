@@ -26,6 +26,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   secant step that stops the resonant length from oscillating.
 - Patch array (1x2, 1x4) and EBG patch: HFSS models and tuners. The EBG cell gap is tuned for
   peak gain once resonance and match are on target.
+- CP patch (truncated corners, quarter-wave feed) and microstrip-fed slot: HFSS models and their
+  own tuners. The CP tuner reads the axial ratio over frequency at boresight and sets the patch
+  side, corner cut and transformer; its targets are axial ratio <= 3 dB and S11 <= -10 dB at f0,
+  the usual CP specification. The slot tuner sets slot length, feed offset and stub length from
+  the impedance where the feed crosses the slot.
+- Solve plans can keep fields at every sweep point, for far-field quantities over frequency.
 - HFSS verification status per antenna variant (`antenna-studio list`, run logs, `result.json`,
   docs/verification.md): what has been confirmed in a real HFSS solve, and what still needs a
   full licence to confirm.

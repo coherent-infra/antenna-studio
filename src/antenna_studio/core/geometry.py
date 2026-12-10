@@ -128,6 +128,7 @@ class SolvePlan:
     max_delta_s: float = 0.02
     pad_mm: float | None = None  # air around the model; None = a quarter wavelength at sweep start
     far_field: bool = True
+    sweep_fields: bool = False  # keep fields at every sweep point (far field over frequency)
 
     def __post_init__(self) -> None:
         if not 0 < self.sweep_start_ghz < self.sweep_stop_ghz:

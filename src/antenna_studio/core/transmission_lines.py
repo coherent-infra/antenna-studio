@@ -11,8 +11,11 @@ References
 from __future__ import annotations
 
 import math
+from typing import Any
 
-from antenna_studio.constants import Z0_OHM
+import numpy as np
+
+from antenna_studio.constants import C_MM_GHZ, Z0_OHM
 
 
 def microstrip_width_mm(er: float, h_mm: float, z0: float = Z0_OHM) -> float:
@@ -65,3 +68,27 @@ def slotline_ratio(er: float, w_mm: float, h_mm: float, lam_mm: float) -> float:
             - 0.01 * math.log(hl) * (4.6 - 3.65 / (er**2 * math.sqrt(wl) * (9.06 - 100 * wl)))
         )
     return min(max(r, 0.45), 0.98)
+
+
+def microstrip_z_ohm(er: float, h_mm: float, w_mm: float) -> float:
+    """Impedance of a microstrip line of width ``w_mm``: the inverse of ``microstrip_width_mm``."""
+    lo, hi = 1.0, 300.0  # width falls as impedance rises
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if microstrip_width_mm(er, h_mm, mid) > w_mm:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def line_input_z(z_load: Any, f_ghz: Any, length_mm: float, eps_eff: float, z0: float) -> Any:
+    """Impedance at the near end of a lossless line terminated in ``z_load`` (arrays welcome)."""
+    t = np.tan(2 * np.pi * np.asarray(f_ghz) * math.sqrt(eps_eff) / C_MM_GHZ * length_mm)
+    return z0 * (z_load + 1j * z0 * t) / (z0 + 1j * z_load * t)
+
+
+def deembed(z_in: Any, f_ghz: Any, length_mm: float, eps_eff: float, z0: float = Z0_OHM) -> Any:
+    """Load impedance at the far end of a lossless line, from the impedance at its near end."""
+    t = np.tan(2 * np.pi * np.asarray(f_ghz) * math.sqrt(eps_eff) / C_MM_GHZ * length_mm)
+    return z0 * (z_in - 1j * z0 * t) / (z0 - 1j * z_in * t)

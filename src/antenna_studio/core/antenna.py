@@ -18,7 +18,7 @@ from antenna_studio.core.models import DesignRequest, SubstrateSpec, SynthesisRe
 
 if TYPE_CHECKING:
     from antenna_studio.core.geometry import Model
-    from antenna_studio.tuning.resonance import ResonanceTuner
+    from antenna_studio.tuning.base import Tuner
 
 
 class Family(str, Enum):
@@ -119,7 +119,7 @@ class AntennaDefinition(ABC):
     def _model(self, req: DesignRequest, sub: SubstrateSpec | None, params: Any, synth: SynthesisResult) -> Model:
         raise NotAvailableYetError(f"building {self.label} in the solver is not available yet")
 
-    def tuner(self, request: DesignRequest, model: Model) -> ResonanceTuner:
+    def tuner(self, request: DesignRequest, model: Model) -> Tuner:
         """The tuner that brings ``model`` to the targets of ``request``."""
         raise NotAvailableYetError(f"tuning {self.label} is not available yet")
 

@@ -60,7 +60,7 @@ class AntennaDefinition(ABC):
 
     def synthesize(self, req: DesignRequest) -> SynthesisResult: ...  # closed-form starting dimensions
     def model(self, req: DesignRequest) -> Model: ...  # solver-neutral geometry (patch today)
-    def tuner(self, req: DesignRequest, model: Model) -> ResonanceTuner: ...  # how to tune it
+    def tuner(self, req: DesignRequest, model: Model) -> Tuner: ...  # how to tune it
     def preview(self, syn: SynthesisResult) -> DisplayList: ...  # roadmap
 ```
 
@@ -86,8 +86,17 @@ use `band` (S11 at f0, steered by the centre of the -10 dB band), because their 
 jump between several shallow minima. Once two solves bracket f0 the next length is interpolated
 between them, so the length cannot oscillate. An optional refine stage then steps one more
 variable for a figure of merit (bandwidth, or peak gain as for the EBG cell gap),
-re-correcting frequency and match after every move, and keeps the best on-target state. If the targets are not met, the best settings seen
-are restored and solved again.
+re-correcting frequency and match after every move, and keeps the best on-target state. If the
+targets are not met, the best settings seen are restored and solved again.
+
+Antennas whose targets are not a single resonance have their own tuner; every tuner offers the
+same `knobs` and `run` (`tuning/base.py`). `tuning/polarisation.py` tunes the CP patch from the
+axial ratio over frequency at boresight (the sweep keeps its fields, so this costs no extra
+solve): the patch side moves the AR minimum onto f0, the corner cut is searched on the depth of
+that minimum, and a quarter-wave transformer is set from the edge resistance at the CP point.
+`tuning/slot.py` de-embeds the input impedance to where
+the feed crosses the slot and sets the slot length from the resistance peak, the feed offset
+from the cos² coupling law and the open stub from the reactance.
 
 Wire rods are drawn as 12-sided prisms: AEDT's mesher crashed on a Yagi with five true curved
 rods and meshed the faceted version without trouble.

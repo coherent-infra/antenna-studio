@@ -62,6 +62,20 @@ RECORDS: dict[str, Verification] = {
             "which does not tune yet.",
         ),
         Verification(
+            "cp_patch",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, axial ratio 0.45 dB RHCP and "
+            "S11 -11.8 dB at 2.400 GHz",
+        ),
+        Verification(
+            "slot",
+            "unverified",
+            "builds and solves in AEDT 2025 R2 Student (2026-12-10) but does not tune yet: on FR4 1.6 mm at "
+            "2.4 GHz the slot resonates at f0 and the stub cancels the reactance, but the feed offset runs out "
+            "at about 150 ohm, and the transformer step diverges because the crossing impedance is "
+            "de-embedded with an ideal-line model (best: S11 -14 dB at 2.58 GHz). See the roadmap.",
+        ),
+        Verification(
             "ebg_patch",
             "verified",
             f"{_STUDENT}: FR4 1.6 mm, 2.4 GHz; 7 solves, 2.403 GHz, S11 -17.7 dB, peak gain 3.50 -> 3.72 dBi",

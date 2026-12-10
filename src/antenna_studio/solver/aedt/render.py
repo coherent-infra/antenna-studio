@@ -136,7 +136,7 @@ def render(hfss: Any, model: Model) -> None:
         plan.sweep_stop_ghz,
         plan.sweep_points,
         name=SWEEP,
-        save_fields=False,
+        save_fields=plan.sweep_fields,
         sweep_type=plan.sweep_type,
     )
     if not sweep:

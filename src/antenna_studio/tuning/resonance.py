@@ -110,6 +110,21 @@ class Refine:
         return "%" if self.metric == "bandwidth" else "dBi"
 
 
+def inset_for(m: InsetMatch, values: Mapping[str, float], zin: complex | None) -> float | None:
+    """Inset depth that brings the measured input resistance to ``m.z0``, from the cavity model
+    R(y) = R_edge cos^2(pi y / L): the present depth and resistance give R_edge."""
+    if zin is None or zin.real <= 0:
+        return None
+    y, length = values[m.var], values[m.length_var]
+    c2 = math.cos(math.pi * y / length) ** 2
+    if c2 < 1e-6:
+        return None
+    r_edge = m.element_r(zin.real) / c2
+    if r_edge <= m.z0:
+        return 0.0  # even the edge is below z0: as shallow as allowed
+    return length / math.pi * math.acos(math.sqrt(m.z0 / r_edge))
+
+
 @dataclass(frozen=True)
 class Iteration:
     index: int
@@ -120,6 +135,7 @@ class Iteration:
     f_steer_ghz: float = 0.0  # frequency the length is steered by (dip, or band centre)
     s11_f0_db: float = 0.0  # S11 at the design frequency
     metric: float | None = None  # the Refine figure of merit, when measured
+    axial_ratio_db: float | None = None  # boresight axial ratio at f0 (circular polarisation)
 
 
 @dataclass
@@ -213,16 +229,7 @@ class ResonanceTuner:
 
     # ------------------------------------------------------------------
     def _inset(self, m: InsetMatch, values: Mapping[str, float], zin: complex | None) -> float | None:
-        if zin is None or zin.real <= 0:
-            return None
-        y, length = values[m.var], values[m.length_var]
-        c2 = math.cos(math.pi * y / length) ** 2
-        if c2 < 1e-6:
-            return None
-        r_edge = m.element_r(zin.real) / c2
-        if r_edge <= m.z0:
-            return 0.0  # even the edge is below z0: as shallow as allowed
-        return length / math.pi * math.acos(math.sqrt(m.z0 / r_edge))
+        return inset_for(m, values, zin)
 
     def _measure(self, ref: Refine, solver: Solver, r: PortResponse) -> float | None:
         f0 = self.f0_ghz

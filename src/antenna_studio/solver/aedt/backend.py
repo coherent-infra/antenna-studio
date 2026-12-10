@@ -114,6 +114,46 @@ class AedtSolver:
             return None
         return float(g.max()) if g.size else None
 
+    def boresight_sweep(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        """Far field along +z (theta = 0) over the frequency sweep: (f_ghz, E_x, E_y), complex.
+
+        Needs a sweep that keeps fields (``SolvePlan.sweep_fields``). At theta = 0, phi = 0 the
+        theta unit vector is x and the phi unit vector is y. Only the ratio of the two components
+        matters (polarisation), so their common scale and phase are irrelevant.
+        """
+        plan = self.model.plan
+        if not (plan.far_field and plan.sweep_fields):
+            return None
+        comps: list[np.ndarray] = []
+        f_ghz: np.ndarray | None = None
+        try:
+            for comp in ("rETheta", "rEPhi"):
+                data = self.hfss.post.get_solution_data(
+                    expressions=[comp],
+                    setup_sweep_name=f"{SETUP} : {SWEEP}",
+                    report_category="Far Fields",
+                    context=SPHERE,
+                    primary_sweep_variable="Freq",
+                    variations={"Freq": ["All"], "Theta": ["0deg"], "Phi": ["0deg"]},
+                )
+                if not data:
+                    return None
+                f, re = data.get_expression_data(comp, formula="real")
+                _, im = data.get_expression_data(comp, formula="imag")
+                unit = (getattr(data, "units_sweeps", None) or {}).get("Freq") or "GHz"
+                f_ghz = to_ghz_array(f, unit)
+                comps.append(np.asarray(re, dtype=float) + 1j * np.asarray(im, dtype=float))
+        except Exception as e:  # a far-field read must never end a tuning run
+            log.warning("could not read the boresight field over the sweep: %s", e)
+            return None
+        assert f_ghz is not None
+        ex, ey = comps
+        ok = np.isfinite(f_ghz) & np.isfinite(ex) & np.isfinite(ey)
+        if ok.sum() < 3 or ex.shape != ey.shape:
+            return None
+        order = np.argsort(f_ghz[ok])
+        return f_ghz[ok][order], ex[ok][order], ey[ok][order]
+
     def solve(self) -> PortResponse:
         self._analyze()
         resp = self.read()

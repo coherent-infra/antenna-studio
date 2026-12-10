@@ -138,6 +138,7 @@ class RunResult:
                         "s11_min_db": round(it.s11_min_db, 2),
                         "zin_ohm": _complex(it.zin_ohm),
                         **({"metric": round(it.metric, 3)} if it.metric is not None else {}),
+                        **({"axial_ratio_db": round(it.axial_ratio_db, 2)} if it.axial_ratio_db is not None else {}),
                     }
                     for it in t.iterations
                 ],

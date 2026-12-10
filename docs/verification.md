@@ -25,6 +25,7 @@ complete: anyone with a full HFSS licence can solve it.
 | Variant | Status | Verifying run, or what is missing |
 |---|---|---|
 | `patch` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.408 GHz, S11 -16.5 dB |
+| `cp_patch` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, axial ratio 0.45 dB RHCP and S11 -11.8 dB at 2.400 GHz |
 | `patch_array-1x2` | unverified | builds and solves in AEDT 2025 R2 Student (2026-12-09) but does not tune yet: at 2.4 GHz on FR4 1.6 mm the patches resonate near f0 but match poorly (S11 about -4.7 dB there), and the deepest dip is a feed-network resonance near 1.8 GHz, which the tuner refuses to chase. The feed network needs work (see the roadmap). |
 | `patch_array-1x4` | unverified | builds in HFSS; solving it needs more mesh (about 66,000 elements at 2.4 GHz on FR4) than the Ansys Student licence allows, so it needs a full licence. It shares the 1x2's feed design, which does not tune yet. |
 | `ebg_patch` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 7 solves, 2.403 GHz, S11 -17.7 dB, peak gain 3.50 -> 3.72 dBi |
@@ -34,6 +35,7 @@ complete: anyone with a full HFSS licence can solve it.
 | `monopole-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 1 solve, S11 -12.4 dB at 2.4 GHz, -10 dB band 1.68-2.85 GHz |
 | `yagi-wire` | verified | AEDT 2025 R2 Student, 2026-12-09: 3 directors, 2.4 GHz; 2 solves, 2.414 GHz, S11 -24.3 dB |
 | `yagi-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 3 directors, 2.4 GHz; 3 solves, 2.409 GHz, S11 -15.3 dB |
+| `slot` | unverified | builds and solves in AEDT 2025 R2 Student (2026-12-10) but does not tune yet: on FR4 1.6 mm at 2.4 GHz the slot resonates at f0 and the stub cancels the reactance, but the feed offset runs out at about 150 ohm, and the transformer step diverges because the crossing impedance is de-embedded with an ideal-line model (best: S11 -14 dB at 2.58 GHz). See the roadmap. |
 
 ## How to verify a variant
 
