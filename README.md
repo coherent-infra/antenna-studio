@@ -149,14 +149,20 @@ verified), and `tune-project`. Reports and the desktop app are on the [roadmap](
 
 ## AI design assistant (optional)
 
-The assistant chats about what you need (band, size, polarisation, gain), says what is realistic,
-and writes a checked JSON specification that Antenna Studio previews, builds and tunes. It uses
-Anthropic's Claude through the official SDK. Your API key is stored in the operating system's
-keychain, never in a plain file. Nothing is sent anywhere unless you open the assistant.
+The assistant talks through what you need (band, size, polarisation, gain), says what is
+realistic, and writes a [custom antenna specification](docs/custom.md). Antenna Studio checks it,
+sends any problems back to the assistant to fix, saves it and offers to tune it in HFSS. It works
+with Anthropic (Claude), OpenAI, Google Gemini, or any OpenAI-compatible service, including a local
+server: choose one and give it an API key. What you type in it is sent to the provider you choose;
+nothing is sent anywhere unless you start the assistant. Details: [docs/assistant.md](docs/assistant.md).
 
 ```bash
 pip install "antenna-studio[ai]"
+antenna-studio assistant set-key --provider gemini   # anthropic, openai, gemini or openai-compatible
+antenna-studio assistant --provider gemini
 ```
+
+Keys saved with `set-key` are kept in the operating system's keychain, never in a plain file.
 
 ---
 
@@ -174,6 +180,9 @@ Settings come from (later wins): built-in defaults → `config.toml` in the user
 | `projects.dir` | `~/AntennaStudio/projects` | where projects, results and reports go |
 | `projects.min_free_gb` | `3` | refuse to start when the disk is nearly full |
 | `reports.open_browser` | `true` | open the HTML report when a run ends |
+| `assistant.provider` | `anthropic` | AI provider for the assistant: `anthropic`, `openai`, `gemini` or `openai-compatible` |
+| `assistant.model` | the provider's | model id |
+| `assistant.base_url` | none | endpoint address, for `openai-compatible` |
 
 ---
 
@@ -188,6 +197,7 @@ src/antenna_studio/
   jobs/          background runs in a worker process, with events and cancel
   reporting/     design reports (HTML and Markdown) from a run folder
   custom/        custom antennas from a JSON specification
+  assistant/     the optional AI design assistant (any of several AI providers), which writes specifications
   solver/        solver interface; aedt/: discovery, PyAEDT adapter, session, drawing, solving
   workflows.py   build / solve / tune / tune-project runs with their own folder, log and results
   config/        settings (TOML + environment) and per-OS folders
@@ -195,9 +205,6 @@ src/antenna_studio/
 tests/           unit tests (no solver needed) and reference data
 docs/            architecture, roadmap, per-antenna theory
 ```
-
-Planned packages (`assistant`) are described in
-[docs/architecture.md](docs/architecture.md) and added as they are built.
 
 ---
 

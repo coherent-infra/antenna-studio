@@ -43,7 +43,7 @@ dependencies = [
 aedt = ["pyaedt>=0.18"]          # current API (ansys.aedt.core); pip picks the newest release for your Python
 aedt-2022r1 = ["pyaedt>=0.6,<0.9"]   # older API, only for AEDT 2022 R1 on Windows; do not combine with "aedt"
 gui = ["PySide6>=6.6"]
-ai = ["anthropic>=0.40", "keyring>=24"]
+ai = ["anthropic>=2.20", "openai>=3.66", "keyring>=24"]  # versions tested; anthropic 2.20 for server-side fallbacks
 docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.25"]
 dev = [
   "pytest>=8",

@@ -39,6 +39,12 @@ class ProjectSettings(BaseModel):
     min_free_gb: float = Field(3.0, ge=0)
 
 
+class AssistantSettings(BaseModel):
+    provider: str = Field("anthropic", description="anthropic, openai, gemini or openai-compatible")
+    model: str | None = Field(None, description="model id; the provider's default when empty")
+    base_url: str | None = Field(None, description="endpoint URL, for openai-compatible providers")
+
+
 class ReportSettings(BaseModel):
     open_browser: bool = True
 
@@ -64,6 +70,7 @@ class Settings(BaseSettings):
     aedt: AedtSettings = AedtSettings()
     projects: ProjectSettings = ProjectSettings()
     reports: ReportSettings = ReportSettings()
+    assistant: AssistantSettings = AssistantSettings()
 
     @classmethod
     def settings_customise_sources(

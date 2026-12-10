@@ -155,6 +155,17 @@ multiple of a 1 mm model variable, because HFSS reads plain numbers in such expr
 metres. Variables defined by expressions stay expressions in HFSS (`Variable.expr`), so they
 follow tuned variables, and `Model.cuts` holds subtractions. Tuning uses `tune-project`'s tuner.
 
+`assistant/` is the optional AI design assistant (the `ai` extra). It is a workflow, not an
+autonomous agent: each turn is one streamed request with a fixed system prompt that carries the
+specification format. When a reply holds a specification, Antenna Studio checks it with
+`custom.build.load` and sends any problems back for a corrected version, at most twice
+(`chat.py`). Providers are backends that keep their own history (`providers.py`): Anthropic
+through its SDK (Claude Opus 5.5, adaptive thinking, the system prompt cached, server-side
+fallback; replies go back unchanged, thinking blocks included), and OpenAI, Gemini and any
+OpenAI-compatible service through the OpenAI SDK's Chat Completions API. A new provider is one
+`Provider` entry, or one backend class if it has no OpenAI-compatible API. Keys: one per provider in
+the OS keychain (`keyring`), else the provider's environment variable.
+
 `jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
 back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`
 or `cancelled`. Jobs run one at a time. Cancel is checked before each solve, so AEDT closes

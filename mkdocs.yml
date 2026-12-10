@@ -10,6 +10,7 @@ nav:
   - HFSS verification: verification.md
   - Design reports: reports.md
   - Custom antennas: custom.md
+  - AI design assistant: assistant.md
   - Antennas: antennas/index.md
   - Developer guide: dev/index.md
 plugins:

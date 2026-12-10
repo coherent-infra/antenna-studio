@@ -83,6 +83,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   and the run folder keeps a copy of it. Expressions are checked for units, and plain numbers
   added to lengths are written so HFSS reads them in mm.
 - Models can hold derived variables (expressions of other variables) and subtractions.
+- AI design assistant (optional, `pip install "antenna-studio[ai]"`): `antenna-studio assistant`
+  talks through a design with an AI model and writes a custom antenna specification; Antenna
+  Studio checks it, sends problems back for correction, saves it and offers to tune it. Providers:
+  Anthropic (Claude), OpenAI, Google Gemini, or any OpenAI-compatible service (`--provider`, or
+  `[assistant]` in the settings); `assistant providers` lists them. Keys are kept per provider in
+  the system keychain (`assistant set-key --provider ...`) or read from the provider's environment
+  variable.
 - Every tuner states its requirements as data (`checks()`), shown as the report's requirements
   table and stored in `result.json`.
 

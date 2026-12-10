@@ -10,6 +10,7 @@ antenna-studio tune ...      draw, then iterate solves until the antenna meets i
 antenna-studio tune-project  tune the variables of your own HFSS project (on a copy)
 antenna-studio report DIR    write a run folder's design report again (HTML and Markdown)
 antenna-studio spec ...      custom antennas: `spec check FILE`, `spec example`; then build/solve/tune FILE.json
+antenna-studio assistant     talk through a design with an AI model (optional "ai" extra)
 """
 
 from __future__ import annotations
@@ -514,6 +515,189 @@ def spec_example_cmd(
         raise _fail(f"{out} exists; choose another name")
     out.write_text(text, encoding="utf-8")
     typer.echo(f"  {out}")
+
+
+assistant_app = typer.Typer(
+    help="The AI design assistant (optional): talk through a design with an AI model (Claude, OpenAI, "
+    "Gemini, or any OpenAI-compatible service) and get a checked specification to build and tune. "
+    'Needs the "ai" extra.',
+    invoke_without_command=True,
+)
+app.add_typer(assistant_app, name="assistant")
+ProviderOpt = Annotated[
+    str | None, typer.Option("--provider", help="anthropic, openai, gemini or openai-compatible (default: settings)")
+]
+
+
+def _stream_out(text: str) -> None:
+    sys.stdout.write(text)
+    sys.stdout.flush()
+
+
+def _unique_path(folder: Path, name: str) -> Path:
+    import re
+
+    stem = re.sub(r"\W+", "_", name).strip("_").lower()[:50] or "design"
+    path, n = folder / f"{stem}.json", 1
+    while path.exists():
+        n += 1
+        path = folder / f"{stem}_{n}.json"
+    return path
+
+
+def _api_errors() -> tuple[tuple[type[BaseException], ...], tuple[type[BaseException], ...]]:
+    """(authentication errors, other API errors) of the installed provider SDKs."""
+    auth: list[type[BaseException]] = []
+    other: list[type[BaseException]] = []
+    for name in ("anthropic", "openai"):
+        try:
+            mod = __import__(name)
+        except ImportError:
+            continue
+        auth.append(mod.AuthenticationError)
+        other.append(mod.APIError)
+    return tuple(auth), tuple(other)
+
+
+@assistant_app.callback()
+def assistant_cmd(
+    ctx: typer.Context,
+    provider: ProviderOpt = None,
+    model: Annotated[str | None, typer.Option("--model", help="model id (default: the provider's)")] = None,
+    base_url: Annotated[str | None, typer.Option("--base-url", help="endpoint URL (openai-compatible)")] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="specifications folder (default: <projects>/specs)")] = None,
+    config: ConfigOpt = None,
+) -> None:
+    """Talk through a design with an AI model; each checked specification is saved, ready to tune."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from antenna_studio.assistant.chat import AssistantError, DesignChat
+    from antenna_studio.assistant.providers import make_backend
+    from antenna_studio.assistant.providers import provider as get_provider
+
+    settings = load_settings(config)
+    a = settings.assistant
+    key = provider or a.provider
+    try:
+        p = get_provider(key)
+        same = key == a.provider  # the settings' model and URL belong to the settings' provider
+        backend = make_backend(
+            key, model=model or (a.model if same else None), base_url=base_url or (a.base_url if same else None)
+        )
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    auth_errors, api_errors = _api_errors()
+    folder = out or Path(settings.projects.dir) / "specs"
+    chat = DesignChat(backend)
+    where = base_url or a.base_url if key == "openai-compatible" else p.label
+    typer.secho("Antenna Studio design assistant", bold=True)
+    typer.echo(f"{p.label}, model {backend.model}. What you type here is sent to {where}.")
+    typer.echo("Describe the antenna you need. /quit to leave.\n")
+    while True:
+        try:
+            text = input("you> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            typer.echo()
+            return
+        if not text:
+            continue
+        if text in ("/quit", "/exit"):
+            return
+        typer.echo("\nassistant> ", nl=False)
+        try:
+            turn = chat.send(
+                text,
+                on_text=_stream_out,
+                on_repair=lambda problems: typer.secho(
+                    f"\n\n[checking: {len(problems)} problem(s) sent back to fix]\n", fg=typer.colors.YELLOW
+                ),
+            )
+        except AssistantError as e:
+            typer.secho(f"\n{e}", fg=typer.colors.YELLOW)
+            continue
+        except auth_errors:
+            hint = f"set {p.env_key}, or " if p.env_key else ""
+            raise _fail(
+                f"{p.label} rejected the credentials: {hint}save a key with "
+                f"`antenna-studio assistant set-key --provider {key}`"
+                + (" (or sign in with `ant auth login`)" if key == "anthropic" else "")
+            ) from None
+        except api_errors as e:
+            typer.secho(f"\n{p.label} returned an error: {e}", fg=typer.colors.YELLOW)
+            continue
+        typer.echo("\n")
+        if turn.spec is not None:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = _unique_path(folder, str(turn.spec.get("name", "design")))
+            path.write_text(json.dumps(turn.spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            fixed = f" after {turn.repairs} correction(s)" if turn.repairs else ""
+            typer.secho(f"Specification checked{fixed} and saved: {path}", fg=typer.colors.GREEN)
+            typer.echo(f'  build and tune it:  antenna-studio tune "{path}"\n')
+            if typer.confirm("Tune it in HFSS now?", default=False):
+                _run("tune", str(path), None, None, None, None, None, None, None, None, None, config, False)
+        elif turn.problems:
+            typer.secho("The specification still has problems, so it was not saved:", fg=typer.colors.YELLOW)
+            for problem in turn.problems:
+                typer.echo(f"  - {problem}")
+            typer.echo()
+
+
+@assistant_app.command("providers")
+def assistant_providers_cmd(config: ConfigOpt = None) -> None:
+    """The AI providers, their default models, and whether a key is found for each."""
+    import os
+
+    from antenna_studio.assistant.keys import saved_key
+    from antenna_studio.assistant.providers import PROVIDERS
+
+    current = load_settings(config).assistant.provider
+    rows = []
+    for k, p in PROVIDERS.items():
+        if saved_key(k):
+            found = "keychain"
+        elif p.env_key and os.environ.get(p.env_key):
+            found = p.env_key
+        elif k == "anthropic":
+            found = "SDK lookup (ant auth login)"
+        else:
+            found = "-" if p.key_required else "not needed (local)"
+        rows.append([k + (" *" if k == current else ""), p.label, p.default_model or "(set --model)", found])
+    typer.echo(_table(rows, ["provider", "name", "default model", "key"]))
+    typer.echo("* the default, from settings ([assistant] provider in config.toml)")
+
+
+@assistant_app.command("set-key")
+def assistant_set_key_cmd(provider: ProviderOpt = None, config: ConfigOpt = None) -> None:
+    """Save a provider's API key in the system keychain."""
+    from antenna_studio.assistant.keys import save_key
+    from antenna_studio.assistant.providers import provider as get_provider
+
+    key = provider or load_settings(config).assistant.provider
+    try:
+        p = get_provider(key)
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    secret = typer.prompt(f"{p.label} API key", hide_input=True).strip()
+    if not secret:
+        raise _fail("no key entered")
+    try:
+        save_key(key, secret)
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    typer.echo(f"Saved the {p.label} key in the system keychain.")
+
+
+@assistant_app.command("forget-key")
+def assistant_forget_key_cmd(provider: ProviderOpt = None, config: ConfigOpt = None) -> None:
+    """Remove a provider's saved key from the system keychain."""
+    from antenna_studio.assistant.keys import forget_key
+
+    key = provider or load_settings(config).assistant.provider
+    try:
+        removed = forget_key(key)
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    typer.echo("Removed." if removed else "No key was saved for that provider.")
 
 
 @app.command("report")
