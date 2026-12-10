@@ -195,12 +195,14 @@ def test_build_run_draws_without_solving(fake_aedt: dict[str, Any], tmp_path: Pa
     assert json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))["antenna"] == "patch"
 
 
-def test_run_refuses_unbuildable_antenna_and_bad_mode(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+def test_run_refuses_unbuildable_antenna_and_bad_mode(
+    fake_aedt: dict[str, Any], tmp_path: Path, sketch_antenna: object
+) -> None:
     from antenna_studio.core.errors import NotAvailableYetError
 
     settings = load_settings(None, projects={"dir": tmp_path})
     with pytest.raises(NotAvailableYetError):
-        workflows.run(registry.get("uslot_patch").request(f0=5.8, substrate="FR4", h=1.6), settings)
+        workflows.run(registry.get("sketch").request(f0=2.4), settings)
     with pytest.raises(ValueError, match="mode"):
         workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="x")
 
@@ -214,7 +216,7 @@ def test_run_folders_are_unique(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------------------------ CLI
-def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path, sketch_antenna: object) -> None:
     from typer.testing import CliRunner
 
     from antenna_studio.cli.main import app
@@ -234,9 +236,7 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     assert text.exit_code == 0, text.output
     assert "targets met" in text.output and "patch_L" in text.output
 
-    bad = runner.invoke(
-        app, ["tune", "uslot_patch", "--f0", "5.8GHz", "--substrate", "FR4", "--h", "1.6mm", "--out", str(tmp_path)]
-    )
+    bad = runner.invoke(app, ["tune", "sketch", "--f0", "2.4GHz", "--out", str(tmp_path)])
     assert bad.exit_code == 1 and "not available yet" in bad.output
 
     listing = runner.invoke(app, ["list"])
@@ -244,7 +244,7 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     rows = {line.split()[0]: line.split() for line in listing.output.splitlines()[2:] if line.strip()}
     assert "verified" in rows["patch"]
     assert "unverified" in rows["vivaldi"]
-    assert "verified" not in rows["uslot_patch"] and "unverified" not in rows["uslot_patch"]
+    assert "verified" not in rows["sketch"] and "unverified" not in rows["sketch"]
 
 
 def test_solver_error_quotes_aedt_errors(tmp_path: Path) -> None:

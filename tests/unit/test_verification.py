@@ -34,10 +34,11 @@ def test_docs_table_matches_the_records() -> None:
     )
 
 
-def test_variants_follow_the_request() -> None:
+def test_variants_follow_the_request(sketch_antenna: object) -> None:
     dipole = registry.get("dipole")
     assert dipole.variant(dipole.request(f0=2.4)) == "dipole-wire"
     assert dipole.variant(dipole.request(f0=2.4, substrate="FR4", h=1.6)) == "dipole-printed"
     array = registry.get("patch_array")
     assert array.variant(array.request(f0=2.4, substrate="FR4", h=1.6, n_elements=2)) == "patch_array-1x2"
-    assert registry.get("uslot_patch").variants() == ()  # not buildable yet
+    assert registry.get("uslot_patch").variants() == ("uslot_patch",)
+    assert registry.get("sketch").variants() == ()  # no solver model

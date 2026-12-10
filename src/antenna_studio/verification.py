@@ -117,6 +117,14 @@ RECORDS: dict[str, Verification] = {
             "S11 -20.3 dB at f0",
         ),
         Verification(
+            "uslot_patch",
+            "unverified",
+            "builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): probe-fed on 3.175 mm RT/duroid 5880 "
+            "at 5.8 GHz, the two modes sit near 4.9-5.1 GHz and 6.4-6.9 GHz and do not close up to one band "
+            "with the slot and patch dimensions (best: -31 dB at 5.0 GHz, -10 dB from 4.91 to 5.10 GHz; target "
+            "5.37-6.24 GHz). The board is 0.061 lambda0 thick; the technique is usually used at about 0.08.",
+        ),
+        Verification(
             "helix",
             "unverified",
             "builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): at 2.4 GHz with 6 turns the S11 "

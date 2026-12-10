@@ -136,6 +136,10 @@ excitations. `tuning/project.py` scales the variables marked as frequency-settin
 f_measured / f_target, then searches the others one at a time, with steps halved when a round
 finds nothing better, and restores the best state at the end.
 
+`tuning/dual.py` extends that tuner for a band made of two resonances (the U-slot patch): the
+modes are found as peaks of the input resistance and placed by Newton steps in log space, starting
+from sensitivities measured in HFSS and refined by Broyden updates during the tune.
+
 `jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
 back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`
 or `cancelled`. Jobs run one at a time. Cancel is checked before each solve, so AEDT closes

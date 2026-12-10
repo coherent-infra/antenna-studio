@@ -129,7 +129,7 @@ print(model.bounds())
 ```
 
 *Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
-`tune` for 16 of the 17 types (`antenna-studio list` shows which build in HFSS and which are
+`tune` for all 17 types (`antenna-studio list` shows which build in HFSS and which are
 verified), and `tune-project`. Reports and the desktop app are on the [roadmap](docs/roadmap.md).*
 
 ---

@@ -7,6 +7,8 @@ from typing import Any
 
 import numpy as np
 
+from antenna_studio.core.antenna import AntennaDefinition, Family, SubstrateUse
+
 
 class FakeData:
     def __init__(self, f: np.ndarray, unit: str, s11: np.ndarray, z: np.ndarray, port: str = "P1") -> None:
@@ -71,3 +73,16 @@ class FakeHfss:
 
     def names(self) -> list[str]:
         return [c[0] for c in self.calls]
+
+
+class SketchAntenna(AntennaDefinition):
+    """A plug-in style antenna with synthesis but no solver model (nothing built in lacks one)."""
+
+    key = "sketch"
+    label = "Sketch"
+    family = Family.WIRE
+    substrate_use = SubstrateUse.NONE
+    summary = "test antenna: synthesis only"
+
+    def _synthesize(self, f0_ghz: float, sub: Any, params: Any, notes: list[str]) -> dict[str, float]:
+        return {"length_mm": 150.0 / f0_ghz}

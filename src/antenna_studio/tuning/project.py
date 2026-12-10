@@ -55,6 +55,7 @@ class ProjectTuner:
     coverage_pct: float = 90.0
     max_iter: int = 20
     rel_step: float = 0.12
+    placement_steps: int = 4  # most frequency moves before the shape search
 
     @property
     def knobs(self) -> list[str]:
@@ -76,13 +77,35 @@ class ProjectTuner:
         cov = 100.0 * float(np.mean(sb <= t))
         below = np.flatnonzero(r.s11_db <= t)
         edge = float(r.f_ghz[below[0]]) if below.size else None
+        # nothing below the target yet: steer the dip to the band centre (as if it were the edge)
+        steer = edge if edge is not None else r.dip_freq(r.dip_near(f0)) * lo / ((lo + hi) / 2)
         obj = float(np.mean(excess) + 0.25 * np.max(excess))
         met = cov >= self.coverage_pct
         edge_txt = "none" if edge is None else f"{edge:.4f} GHz"
-        return Score(met, obj, edge, f"{cov:.0f}% of {lo:g}-{hi:g} GHz below {t:g} dB, lower edge {edge_txt}")
+        return Score(met, obj, steer, f"{cov:.0f}% of {lo:g}-{hi:g} GHz below {t:g} dB, lower edge {edge_txt}")
+
+    def placement_better(self, new: tuple[Score, PortResponse], old: tuple[Score, PortResponse]) -> bool:
+        """Whether a frequency move improved things enough to keep placing; by default, the objective."""
+        return new[0].objective < old[0].objective
+
+    def frequency_move(self, values: dict[str, float], sc: Score, r: PortResponse) -> bool:
+        """Scale the frequency variables (in ``values``) to move ``sc.f_steer`` onto the target.
+        Returns whether anything moved. Tuners for antennas with more than one resonance override this."""
+        freq_vars = [v for v in self.variables if v.frequency]
+        if not freq_vars or sc.f_steer is None:
+            return False
+        f_target = self.f0_ghz if self.band is None else self.band[0]
+        factor = min(max(sc.f_steer / f_target, 0.8), 1.25)
+        if abs(factor - 1) <= self.freq_tol / 2:
+            return False
+        moved = False
+        for v in freq_vars:
+            new = min(max(values[v.name] * factor, v.lo), v.hi)
+            moved |= abs(new - values[v.name]) > 1e-9 * max(1.0, abs(new))
+            values[v.name] = new
+        return moved
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
-        f_target = self.f0_ghz if self.band is None else self.band[0]
         values = {k: float(start[k]) for k in self.knobs}
         iterations: list[Iteration] = []
         seen: list[tuple[Score, dict[str, float], PortResponse]] = []
@@ -129,33 +152,24 @@ class ProjectTuner:
             )
             return sc, r
 
-        freq_vars = [v for v in self.variables if v.frequency]
         shape_vars = [v for v in self.variables if not v.frequency]
-
-        def rescale(sc: Score) -> bool:
-            """Scale the frequency variables to move ``f_steer`` onto the target."""
-            if not freq_vars or sc.f_steer is None:
-                return False
-            factor = min(max(sc.f_steer / f_target, 0.8), 1.25)
-            if abs(factor - 1) <= self.freq_tol / 2:
-                return False
-            moved = False
-            for v in freq_vars:
-                new = min(max(values[v.name] * factor, v.lo), v.hi)
-                moved |= abs(new - values[v.name]) > 1e-9 * max(1.0, abs(new))
-                values[v.name] = new
-            return moved
 
         first = evaluate("start")
         assert first is not None
         cur = first
-        for _ in range(4):  # 1. frequency
-            if cur[0].met or not budget() or not rescale(cur[0]):
+        base = dict(values)
+        for i in range(self.placement_steps):  # 1. frequency: keep a move only while it helps (the first one always)
+            if cur[0].met or not budget() or not self.frequency_move(values, *cur):
                 break
             nxt = evaluate("frequency")
             if nxt is None:
+                values.update(base)
                 break
-            cur = nxt
+            if i > 0 and not nxt[0].met and not self.placement_better(nxt, cur):
+                values.update(base)
+                log.info("the frequency move did not help; keeping the previous state")
+                break
+            cur, base = nxt, dict(values)
 
         steps = {v.name: self.rel_step for v in shape_vars}
         stalled = 0
@@ -184,9 +198,9 @@ class ProjectTuner:
                 stalled += 1
                 steps = {k: s / 2 for k, s in steps.items()}
                 log.info("no shape move helped; halving the steps")
-            if budget() and rescale(cur[0]):  # the shape moved the frequency: bring it back
+            if budget() and self.frequency_move(values, *cur):  # the shape moved the frequency: bring it back
                 trial = evaluate("frequency")
-                if trial is not None and (trial[0].met or trial[0].objective < cur[0].objective):
+                if trial is not None and (trial[0].met or self.placement_better(trial, cur)):
                     cur, base = trial, dict(values)
                 else:
                     values.update(base)

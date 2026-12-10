@@ -19,3 +19,15 @@ def _hide_installed_aedt(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
         return
     for name in [n for n in os.environ if _AEDT_ENV.match(n)]:
         monkeypatch.delenv(name)
+
+
+@pytest.fixture
+def sketch_antenna(monkeypatch: pytest.MonkeyPatch) -> object:
+    """Registers a synthesis-only antenna (no solver model) for one test, like a third-party plug-in."""
+    from fakes import SketchAntenna  # tests/unit is on sys.path once a test module there is imported
+
+    from antenna_studio.core import registry
+
+    d = SketchAntenna()
+    monkeypatch.setitem(registry._load(), d.key, d)
+    return d
