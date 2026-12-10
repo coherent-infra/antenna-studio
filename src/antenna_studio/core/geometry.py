@@ -67,11 +67,15 @@ class Cylinder:
 
 @dataclass(frozen=True)
 class Polygon:
-    """A closed, flat, covered sheet through ``points``. ``conductor`` makes it a perfect electric sheet."""
+    """A closed, flat, covered sheet through ``points``, with ``holes`` (closed outlines) cut out.
+
+    ``conductor`` makes it a perfect electric sheet.
+    """
 
     name: str
     points: tuple[Point, ...]
     conductor: bool = True
+    holes: tuple[tuple[Point, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -146,6 +150,9 @@ class Model:
     plan: SolvePlan
     materials: tuple[Material, ...] = ()
     notes: tuple[str, ...] = field(default=())
+    # groups of touching conductor sheets united into one (named after the group's first sheet),
+    # so a feed network is one clean conductor rather than overlapping pieces
+    merge: tuple[tuple[str, ...], ...] = ()
 
     # ---------------------------------------------------------- variables
     def values(self, **overrides: float) -> dict[str, float]:
@@ -226,7 +233,7 @@ class Model:
     def expressions(self) -> Iterator[tuple[str, Expr]]:
         for s in self.shapes:
             if isinstance(s, Polygon):
-                for pt in s.points:
+                for pt in (p for outline in (s.points, *s.holes) for p in outline):
                     yield from ((s.name, e) for e in pt)
             elif isinstance(s, Rectangle | Box):
                 yield from ((s.name, e) for e in (*s.origin, *s.size))
@@ -259,6 +266,16 @@ class Model:
             sheet = self.shape(p.sheet)
             if isinstance(sheet, Sheet) and sheet.conductor:
                 raise DesignInputError(f"{self.name}: port sheet {p.sheet!r} must not be a conductor")
+        conductors = {s.name for s in self.shapes if isinstance(s, Sheet) and s.conductor}
+        merged = [n for group in self.merge for n in group]
+        if len(set(merged)) != len(merged):
+            raise DesignInputError(f"{self.name}: a sheet is in more than one merge group")
+        for group in self.merge:
+            if len(group) < 2 or not set(group) <= conductors:
+                raise DesignInputError(f"{self.name}: merge group {group} must name two or more conductor sheets")
+        for s in self.shapes:
+            if isinstance(s, Polygon) and any(len(h) < 3 for h in s.holes):
+                raise DesignInputError(f"{self.name}: polygon {s.name!r} has a hole with fewer than 3 points")
         vals = self.values()
         for owner, e in self.expressions():
             unknown = ex.names(e) - set(vals)

@@ -12,7 +12,7 @@ import numpy as np
 from antenna_studio.core.errors import SolverError
 from antenna_studio.core.geometry import Model
 from antenna_studio.core.results import PortResponse, to_ghz_array
-from antenna_studio.solver.aedt.render import SETUP, SWEEP
+from antenna_studio.solver.aedt.render import SETUP, SPHERE, SWEEP
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +65,11 @@ class AedtSolver:
         if ok is False:
             errors = self._new_errors(offset)
             detail = "".join(f"\n  AEDT: {e}" for e in errors)
+            if any("limit for simulation" in e and "Student" in e for e in errors):
+                detail += (
+                    "\nThis model needs more mesh elements than the Ansys Student licence allows. "
+                    "Use a full licence, or a smaller variant of the antenna."
+                )
             raise SolverError(f"HFSS reported an error while solving.{detail}\n{_LOCK_HINT}")
 
     def read(self) -> PortResponse | None:
@@ -80,6 +85,34 @@ class AedtSolver:
         unit = (getattr(data, "units_sweeps", None) or {}).get(data.primary_sweep) or "GHz"
         f_ghz = to_ghz_array(f, unit)
         return PortResponse(f_ghz, np.asarray(s11, dtype=float), np.asarray(zre) + 1j * np.asarray(zim))
+
+    def peak_gain_db(self) -> float | None:
+        """Peak total gain (dBi) over the far-field sphere at the adaptive frequency.
+
+        Read from the last adaptive pass, so it is only available when the model asks for far fields.
+        """
+        if not self.model.plan.far_field:
+            return None
+        f = f"{self.model.plan.f_adapt_ghz:.12g}GHz"
+        expr = "dB(GainTotal)"
+        try:
+            data = self.hfss.post.get_solution_data(
+                expressions=[expr],
+                setup_sweep_name=f"{SETUP} : LastAdaptive",
+                report_category="Far Fields",
+                context=SPHERE,
+                primary_sweep_variable="Theta",
+                variations={"Freq": [f], "Theta": ["All"], "Phi": ["All"]},
+            )
+            if not data:
+                return None
+            _, g = data.get_expression_data(expr, sweeps=["Theta", "Phi"])
+            g = np.asarray(g, dtype=float)
+            g = g[np.isfinite(g)]
+        except Exception as e:  # a far-field read must never end a tuning run
+            log.warning("could not read the peak gain: %s", e)
+            return None
+        return float(g.max()) if g.size else None
 
     def solve(self) -> PortResponse:
         self._analyze()

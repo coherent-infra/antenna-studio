@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from antenna_studio import registry
+from antenna_studio import registry, verification
 from antenna_studio.config.settings import Settings
 from antenna_studio.core.geometry import Model
 from antenna_studio.core.models import DesignRequest
@@ -92,6 +92,7 @@ class RunResult:
     request: DesignRequest
     model: Model
     ctx: RunContext
+    check: verification.Verification | None = None
     response: PortResponse | None = None
     tune: TuneResult | None = None
     files: list[Path] = field(default_factory=list)
@@ -107,6 +108,12 @@ class RunResult:
             "start_values_mm": {v.name: v.value for v in self.model.variables},
             "notes": list(self.model.notes),
         }
+        if self.check is not None:
+            out["verification"] = {
+                "variant": self.check.variant,
+                "status": self.check.status,
+                "detail": self.check.detail,
+            }
         r = self.response
         if r is not None:
             bw = r.band(-10.0)
@@ -130,6 +137,7 @@ class RunResult:
                         "f_res_ghz": round(it.f_res_ghz, 5),
                         "s11_min_db": round(it.s11_min_db, 2),
                         "zin_ohm": _complex(it.zin_ohm),
+                        **({"metric": round(it.metric, 3)} if it.metric is not None else {}),
                     }
                     for it in t.iterations
                 ],
@@ -192,8 +200,7 @@ def run(
     model = antenna.model(request)
     tuner = antenna.tuner(request, model) if mode == "tune" else None
     if tuner is not None:
-        knobs = [tuner.length_var] + ([tuner.match.var] if tuner.match else [])
-        check_tunable(model, knobs)
+        check_tunable(model, tuner.knobs)
 
     backend = compat.require_backend()
     install = discovery.select_install(
@@ -204,17 +211,25 @@ def run(
 
         raise NotAvailableYetError("building models with the older PyAEDT API (AEDT 2022 R1) is not available yet")
 
+    check = verification.lookup(antenna.variant(request))
     for w in check_disk_space(settings.projects.dir, settings.projects.min_free_gb):
         log.warning(w)
     non_graphical = settings.aedt.non_graphical if graphical is None else not graphical
     ctx = RunContext.create(settings.projects.dir, request)
-    result = RunResult(request, model, ctx)
+    result = RunResult(request, model, ctx, check)
     with ctx, working_dir(ctx.out_dir):
         log.info(
             "run %s: %s at %g GHz, mode %s, AEDT %s", ctx.name, antenna.label, request.f0_ghz, mode, install.release
         )
         for note in model.notes:
             log.info("note: %s", note)
+        if check.status != "verified":
+            log.warning(
+                "%s has not been verified in a real HFSS solve yet (%s); treat its results as unconfirmed. "
+                "See docs/verification.md to help confirm it.",
+                check.variant,
+                check.detail,
+            )
         with AedtSession(install, SessionOptions(non_graphical=non_graphical), backend=backend) as session:
             hfss = session.open(ctx.project_path, "antenna")
             render(hfss, model)
@@ -222,7 +237,7 @@ def run(
             if mode != "build":
                 solver = AedtSolver(hfss, model, cores=cores, batch_log=ctx.out_dir / "batch.log")
                 if tuner is not None:
-                    start = {k: model.variable(k).value for k in knobs}
+                    start = {k: model.variable(k).value for k in tuner.knobs}
                     result.tune = tuner.run(solver, start)
                     result.response = result.tune.response
                     log.info("tuning: %s", result.tune.message)

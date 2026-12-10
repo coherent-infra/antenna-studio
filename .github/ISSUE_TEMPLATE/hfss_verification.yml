@@ -1,0 +1,31 @@
+name: HFSS verification
+description: Report a real HFSS run of an antenna variant (passing or failing)
+labels: [verification]
+body:
+  - type: input
+    id: variant
+    attributes:
+      label: Variant
+      description: As shown in docs/verification.md, for example patch_array-1x4
+    validations:
+      required: true
+  - type: input
+    id: aedt
+    attributes:
+      label: AEDT release and licence
+      description: For example "2025 R2, full licence"
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Outcome
+      description: Did it meet its targets? Attach result.json, s11.png and run.log (remove personal paths).
+    validations:
+      required: true

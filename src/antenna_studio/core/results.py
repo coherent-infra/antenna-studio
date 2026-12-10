@@ -50,10 +50,25 @@ class PortResponse:
     def i_min(self) -> int:
         return int(np.argmin(self.s11_db))
 
-    @property
-    def f_res_ghz(self) -> float:
-        """Frequency of the deepest S11 dip, refined with a parabola through the three nearest points."""
-        i = self.i_min
+    def dip_near(self, f_ghz: float, within_db: float = 1.5) -> int:
+        """Index of the S11 dip nearest ``f_ghz`` among dips no more than ``within_db`` above the deepest.
+
+        A feed network or a second mode can add a dip far from the design frequency that is a
+        fraction of a dB deeper than the one being tuned; following it would wreck the length.
+
+        The sweep's first and last samples are not dips: S11 still falling at the edge of the sweep
+        says nothing about where it turns. They count only when there is no dip inside the sweep.
+        """
+        s = self.s11_db
+        inner = [i for i in range(1, s.size - 1) if s[i] <= s[i - 1] and s[i] <= s[i + 1]]
+        if not inner:
+            return self.i_min
+        floor = min(float(s[i]) for i in inner) + within_db
+        dips = [i for i in inner if s[i] <= floor]
+        return min(dips, key=lambda i: abs(self.f_ghz[i] - f_ghz))
+
+    def dip_freq(self, i: int) -> float:
+        """Frequency of the dip at sample ``i``, refined with a parabola through the three nearest points."""
         if 0 < i < self.f_ghz.size - 1:
             y0, y1, y2 = self.s11_db[i - 1 : i + 2]
             den = y0 - 2 * y1 + y2
@@ -62,6 +77,11 @@ class PortResponse:
                 step = 0.5 * (self.f_ghz[i + 1] - self.f_ghz[i - 1])
                 return float(self.f_ghz[i] + shift * step)
         return float(self.f_ghz[i])
+
+    @property
+    def f_res_ghz(self) -> float:
+        """Frequency of the deepest S11 dip."""
+        return self.dip_freq(self.i_min)
 
     @property
     def s11_min_db(self) -> float:
@@ -77,10 +97,10 @@ class PortResponse:
         im = np.interp(f_ghz, self.f_ghz, self.zin.imag)
         return complex(re, im)
 
-    def band(self, level_db: float = -10.0) -> tuple[float, float] | None:
-        """Edges of the contiguous band around the deepest dip where S11 <= ``level_db``, interpolated."""
+    def band(self, level_db: float = -10.0, i: int | None = None) -> tuple[float, float] | None:
+        """Edges of the contiguous band around the dip at ``i`` (default: the deepest) where S11 <= ``level_db``."""
         f, s = self.f_ghz, self.s11_db
-        i = self.i_min
+        i = self.i_min if i is None else i
         if s[i] > level_db:
             return None
         lo = i

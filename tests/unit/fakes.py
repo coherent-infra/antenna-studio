@@ -39,6 +39,8 @@ class FakeHfss:
             create_polyline=self._rec("create_polyline"),
             create_rectangle=self._rec("create_rectangle"),
             create_circle=self._rec("create_circle"),
+            subtract=self._rec("subtract"),
+            unite=self._rec("unite"),
             create_air_region=self._rec("create_air_region", SimpleNamespace(name="Region")),
         )
         self.post = SimpleNamespace(get_solution_data=self._solution)

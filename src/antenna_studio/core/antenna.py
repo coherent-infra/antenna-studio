@@ -93,6 +93,20 @@ class AntennaDefinition(ABC):
         """True if this antenna provides a solver model (see :meth:`model`)."""
         return type(self)._model is not AntennaDefinition._model
 
+    def variants(self) -> tuple[str, ...]:
+        """Names of the solver models this antenna builds, as used in verification records."""
+        if not self.can_build:
+            return ()
+        if self.substrate_use is SubstrateUse.OPTIONAL:
+            return (f"{self.key}-wire", f"{self.key}-printed")
+        return (self.key,)
+
+    def variant(self, request: DesignRequest) -> str:
+        """The variant ``request`` builds."""
+        if self.substrate_use is SubstrateUse.OPTIONAL:
+            return f"{self.key}-{'printed' if request.substrate is not None else 'wire'}"
+        return self.key
+
     def model(self, request: DesignRequest | None = None, /, **kwargs: Any) -> Model:
         """Solver-neutral model of the antenna at its synthesized starting dimensions."""
         req = request if request is not None else self.request(**kwargs)

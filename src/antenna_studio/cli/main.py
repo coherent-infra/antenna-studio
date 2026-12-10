@@ -23,6 +23,7 @@ from typing import Annotated, Any
 import typer
 
 import antenna_studio
+from antenna_studio import verification
 from antenna_studio.config.settings import load_settings
 from antenna_studio.core import registry
 from antenna_studio.core.antenna import SubstrateUse
@@ -77,6 +78,7 @@ def list_cmd(as_json: JsonOpt = False) -> None:
                 "substrate": d.substrate_use.value,
                 "ports": d.ports,
                 "hfss_model": d.can_build,
+                "hfss_variants": {v: verification.lookup(v).status for v in d.variants()},
                 "f0": d.f0_meaning,
                 "params": params,
             }
@@ -90,12 +92,23 @@ def list_cmd(as_json: JsonOpt = False) -> None:
             i["label"],
             i["family"],
             i["substrate"],
-            "yes" if i["hfss_model"] else "-",
+            _hfss_cell(i["hfss_variants"]),
             ", ".join(i["params"]) or "-",
         ]
         for i in items
     ]
-    typer.echo(_table(rows, ["key", "name", "family", "substrate", "HFSS build", "extra parameters"]))
+    typer.echo(_table(rows, ["key", "name", "family", "substrate", "HFSS", "extra parameters"]))
+    typer.echo("\nHFSS: 'verified' = built, solved and tuned in a real HFSS; 'unverified' = builds, results not yet")
+    typer.echo("confirmed (see docs/verification.md); '-' = not built in HFSS yet.")
+
+
+def _hfss_cell(variants: dict[str, str]) -> str:
+    if not variants:
+        return "-"
+    done = sum(s == "verified" for s in variants.values())
+    if done == len(variants):
+        return "verified"
+    return "unverified" if done == 0 else f"{done}/{len(variants)} verified"
 
 
 @app.command("substrates")

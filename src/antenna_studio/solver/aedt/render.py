@@ -42,6 +42,19 @@ def check_tunable(model: Model, variables: Iterable[str]) -> None:
         raise DesignInputError(f"{model.name}: tuned variable(s) {sorted(clash)} would move a port")
 
 
+def _cut_holes(hfss: Any, s: Polygon) -> None:
+    holes = []
+    for i, outline in enumerate(s.holes, start=1):
+        name = f"{s.name}_hole{i}"
+        if not hfss.modeler.create_polyline(
+            [_pt(p) for p in outline], cover_surface=True, close_surface=True, name=name
+        ):
+            raise SolverError(f"HFSS could not create hole {name!r}")
+        holes.append(name)
+    if not hfss.modeler.subtract(s.name, holes, keep_originals=False):
+        raise SolverError(f"HFSS could not cut the holes out of {s.name!r}")
+
+
 def render(hfss: Any, model: Model) -> None:
     """Create variables, materials, shapes, ports, open region, far-field sphere, setup and sweep."""
     model.validate()
@@ -75,6 +88,8 @@ def render(hfss: Any, model: Model) -> None:
             obj = hfss.modeler.create_polyline(
                 [_pt(p) for p in s.points], cover_surface=True, close_surface=True, name=s.name
             )
+            if obj and s.holes:
+                _cut_holes(hfss, s)
         elif isinstance(s, Circle):
             obj = hfss.modeler.create_circle(s.plane, _pt(s.center), _e(s.radius), name=s.name)
         else:
@@ -83,6 +98,11 @@ def render(hfss: Any, model: Model) -> None:
             raise SolverError(f"HFSS could not create {type(s).__name__.lower()} {s.name!r}")
         if isinstance(s, Sheet) and s.conductor:
             sheets.append(s.name)
+    for group in model.merge:
+        if not hfss.modeler.unite(list(group)):
+            raise SolverError(f"HFSS could not unite {', '.join(group)}")
+        gone = set(group[1:])
+        sheets = [n for n in sheets if n not in gone]
     if sheets and not hfss.assign_perfecte_to_sheets(sheets, name=PEC_SHEETS):
         raise SolverError("HFSS could not make the conductor sheets perfect electric conductors")
 

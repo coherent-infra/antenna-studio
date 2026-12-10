@@ -21,6 +21,14 @@ and at most ``target_db`` deep. ``"band"`` (wideband antennas such as printed mo
 deepest dip can jump between several shallow minima) needs S11 at f0 at most ``target_db`` and
 steers the length by the centre of the -10 dB band instead of the dip.
 
+``"centre"`` (wideband patches) is ``"resonance"`` steered by the centre of the -10 dB band.
+
+``Refine`` (optional) runs once frequency and match are on target: it steps one more variable to
+raise a figure of merit, the -10 dB fractional bandwidth (U-slot arms) or the peak gain (EBG cell
+gap), keeping frequency and match corrected after every move. It keeps the best value, reverses
+and halves the step when a move does not help, and stops when the step is below ``min_step``.
+The final settings are the on-target state with the best figure of merit.
+
 When the frequency error changes sign between two solves, the next length is interpolated
 between them (secant) instead of scaled again, which stops the length from oscillating.
 
@@ -33,7 +41,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from antenna_studio.constants import Z0_OHM
@@ -45,11 +53,24 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class InsetMatch:
+    """Inset depth from the measured input resistance, through the cavity model.
+
+    ``z0`` is the resistance each element should have. For an array, ``scale`` and ``invert``
+    say how the feed network maps the element resistance R_el to the measured input R_in:
+    R_in = R_el / scale, or R_in = scale / R_el when ``invert`` (an odd number of quarter-wave
+    transformers).
+    """
+
     var: str  # inset depth variable
     length_var: str  # patch length variable, for the cavity model
     lo_frac: float = 0.02  # bounds as fractions of the patch length
     hi_frac: float = 0.45
     z0: float = Z0_OHM
+    scale: float = 1.0
+    invert: bool = False
+
+    def element_r(self, r_in: float) -> float:
+        return self.scale / r_in if self.invert else self.scale * r_in
 
     def bounds(self, values: Mapping[str, float]) -> tuple[float, float]:
         length = values[self.length_var]
@@ -71,14 +92,34 @@ Match = InsetMatch | StepMatch
 
 
 @dataclass(frozen=True)
+class Refine:
+    """A variable stepped after frequency and match are on target, to maximise ``metric``."""
+
+    var: str
+    lo: float
+    hi: float
+    step: float  # absolute, or a fraction of the value when ``relative``
+    min_step: float
+    metric: Literal["bandwidth", "gain"]
+    target: float | None = None  # stop with success once reached (% bandwidth or dBi)
+    relative: bool = False
+    eps: float = 0.0  # a change no larger than this is no improvement
+
+    @property
+    def unit(self) -> str:
+        return "%" if self.metric == "bandwidth" else "dBi"
+
+
+@dataclass(frozen=True)
 class Iteration:
     index: int
     values: dict[str, float]
-    f_res_ghz: float  # deepest dip
+    f_res_ghz: float  # the tuned dip: nearest f0 among the deepest (see PortResponse.dip_near)
     s11_min_db: float
-    zin_ohm: complex | None  # at the deepest dip
+    zin_ohm: complex | None  # at that dip
     f_steer_ghz: float = 0.0  # frequency the length is steered by (dip, or band centre)
     s11_f0_db: float = 0.0  # S11 at the design frequency
+    metric: float | None = None  # the Refine figure of merit, when measured
 
 
 @dataclass
@@ -103,14 +144,29 @@ class ResonanceTuner:
     freq_tol: float = 0.007  # relative
     max_iter: int = 12
     min_length: float = 1e-3
-    goal: Literal["resonance", "band"] = "resonance"
+    goal: Literal["resonance", "band", "centre"] = "resonance"
+    refine: Refine | None = None
+    # The resonant length may move only within this range of its synthesized value. Closed-form
+    # synthesis is never off by 25 %: a length that wants to leave the range is chasing a dip that
+    # is not the antenna's own resonance (a feed line, a box mode).
+    length_range: tuple[float, float] = (0.75, 1.33)
+
+    @property
+    def knobs(self) -> list[str]:
+        """Every variable this tuner may change."""
+        out = [self.length_var]
+        if self.match is not None:
+            out.append(self.match.var)
+        if self.refine is not None:
+            out.append(self.refine.var)
+        return out
 
     def _ferr(self, it: Iteration) -> float:
         return (it.f_steer_ghz - self.f0_ghz) / self.f0_ghz
 
     def _s11(self, it: Iteration) -> float:
         """The S11 figure the goal judges: the dip depth, or the value at f0."""
-        return it.s11_min_db if self.goal == "resonance" else it.s11_f0_db
+        return it.s11_f0_db if self.goal == "band" else it.s11_min_db
 
     def _cost(self, it: Iteration) -> float:
         """Lower is better."""
@@ -125,20 +181,28 @@ class ResonanceTuner:
         return abs(self._ferr(it)) <= self.freq_tol and it.s11_min_db <= self.target_db
 
     def _record(self, i: int, values: Mapping[str, float], r: PortResponse) -> Iteration:
-        steer = r.f_res_ghz
-        if self.goal == "band":
-            band = r.band(-10.0)
+        k = r.dip_near(self.f0_ghz)
+        f_dip = r.dip_freq(k)
+        steer = f_dip
+        if self.goal in ("band", "centre"):
+            band = r.band(-10.0, k)
             if band is not None:
                 steer = 0.5 * (band[0] + band[1])
-        return Iteration(
-            i, dict(values), r.f_res_ghz, r.s11_min_db, r.zin_at(r.f_res_ghz), steer, r.s11_at(self.f0_ghz)
-        )
+        return Iteration(i, dict(values), f_dip, float(r.s11_db[k]), r.zin_at(f_dip), steer, r.s11_at(self.f0_ghz))
 
     def _next_length(self, it: Iteration, history: list[Iteration]) -> float:
-        """Scale by f/f0; once two solves bracket f0, interpolate between them instead."""
+        """Scale by f/f0; once two solves bracket f0, interpolate between them instead. Clamped to
+        ``length_range`` of the first solve's length."""
+        lo, hi = (r * history[0].values[self.length_var] for r in self.length_range)
+        return min(max(self._unclamped_length(it, history), lo), hi)
+
+    def _unclamped_length(self, it: Iteration, history: list[Iteration]) -> float:
         length = it.values[self.length_var]
         ferr = self._ferr(it)
+        others = {k: v for k, v in it.values.items() if k != self.length_var}
         for prev in reversed(history[:-1]):
+            if any(prev.values.get(k) != v for k, v in others.items()):
+                continue  # another knob has moved since: that solve is no guide
             p_err = self._ferr(prev)
             p_len = prev.values[self.length_var]
             if p_err * ferr < 0 and p_len != length and prev.f_steer_ghz != it.f_steer_ghz:
@@ -155,10 +219,21 @@ class ResonanceTuner:
         c2 = math.cos(math.pi * y / length) ** 2
         if c2 < 1e-6:
             return None
-        r_edge = zin.real / c2
+        r_edge = m.element_r(zin.real) / c2
         if r_edge <= m.z0:
             return 0.0  # even the edge is below z0: as shallow as allowed
         return length / math.pi * math.acos(math.sqrt(m.z0 / r_edge))
+
+    def _measure(self, ref: Refine, solver: Solver, r: PortResponse) -> float | None:
+        f0 = self.f0_ghz
+        if ref.metric == "bandwidth":
+            band = r.band(-10.0, r.dip_near(f0))
+            if band is None:
+                return 0.0
+            centre = 0.5 * (band[0] + band[1])
+            return 100.0 * (band[1] - band[0]) / centre
+        read = getattr(solver, "peak_gain_db", None)
+        return read() if callable(read) else None
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         values = dict(start)
@@ -169,6 +244,11 @@ class ResonanceTuner:
         best: Iteration | None = None
         message = f"target not met in {self.max_iter} solves"
         response: PortResponse | None = None
+        ref = self.refine
+        on_target: list[Iteration] = []  # states with frequency and match met (refine only)
+        ref_best: tuple[float, float] | None = None  # (value, metric)
+        ref_dir, ref_scale = 1.0, 1.0
+        ref_done = False
 
         for i in range(1, self.max_iter + 1):
             response = solver.solve()
@@ -180,7 +260,7 @@ class ResonanceTuner:
                 "solve %d: %s -> %s %.4f GHz (%+.2f%%), S11 min %.2f dB, at f0 %.2f dB%s",
                 i,
                 ", ".join(f"{k}={v:.3f}" for k, v in values.items()),
-                "resonance" if self.goal == "resonance" else "band centre",
+                {"resonance": "resonance", "band": "band centre", "centre": "band centre"}[self.goal],
                 it.f_steer_ghz,
                 100 * ferr,
                 it.s11_min_db,
@@ -191,7 +271,45 @@ class ResonanceTuner:
             if improved:
                 best = it
             if self._met(it):
-                return TuneResult(True, values, response, iterations, f"targets met after {i} solve(s)")
+                if ref is None:
+                    return TuneResult(True, values, response, iterations, f"targets met after {i} solve(s)")
+                m = self._measure(ref, solver, response)
+                if m is None:
+                    message = f"frequency and match on target; the {ref.metric} could not be read, so it was not tuned"
+                    ref_done = True
+                    break
+                it = replace(it, metric=m)
+                iterations[-1] = it
+                on_target.append(it)
+                log.info("%s %.2f %s with %s=%.4f", ref.metric, m, ref.unit, ref.var, values[ref.var])
+                if ref.target is not None and m >= ref.target:
+                    return TuneResult(
+                        True,
+                        values,
+                        response,
+                        iterations,
+                        f"targets met after {i} solve(s), {ref.metric} {m:.2f} {ref.unit}",
+                    )
+                if ref_best is None or m > ref_best[1] + ref.eps:
+                    ref_best = (values[ref.var], m)
+                else:
+                    ref_dir, ref_scale = -ref_dir, 0.5 * ref_scale
+                if ref_scale * ref.step < ref.min_step:
+                    message = f"the {ref.var} search for the best {ref.metric} has converged"
+                    ref_done = True
+                    break
+                base = ref_best[0]
+                move = ref_dir * ref_scale * ref.step
+                x_new = min(max(base * (1 + move) if ref.relative else base + move, ref.lo), ref.hi)
+                if abs(x_new - values[ref.var]) < 1e-4:
+                    message = f"{ref.var} is at its limit and cannot move further"
+                    ref_done = True
+                    break
+                values[ref.var] = x_new
+                solver.set_variables({ref.var: x_new})
+                best, step_dir, step_scale, fails, inset_damp = None, 1.0, 1.0, 0, 1.0
+                log.info("next: %s=%.4f (for %s)", ref.var, x_new, ref.metric)
+                continue
 
             new: dict[str, float] = {}
             if abs(ferr) > self.freq_tol:
@@ -221,6 +339,14 @@ class ResonanceTuner:
                     new[self.match.var] = min(max(new[self.match.var], lo), hi)
 
             changes = {k: v for k, v in new.items() if abs(v - values[k]) > 1e-4}
+            if self.length_var in new and self.length_var not in changes:
+                lo, hi = (r * iterations[0].values[self.length_var] for r in self.length_range)
+                message = (
+                    f"the dip nearest f0 asks for {self.length_var} outside {lo:.2f}-{hi:.2f} "
+                    "(the plausible range around its synthesized value), so it is probably not this "
+                    "antenna's own resonance; check the model and its S11 curve in HFSS"
+                )
+                break
             if not changes:
                 message = (
                     "frequency is on target; this antenna has no matching knob, so its S11 depth is set by its physics"
@@ -233,11 +359,27 @@ class ResonanceTuner:
             log.info("next: %s", ", ".join(f"{k}={v:.3f}" for k, v in changes.items()))
 
         assert response is not None
-        assert best is not None
-        if best.values != values:
-            log.info("restoring the best settings (solve %d) and solving once more", best.index)
-            values = dict(best.values)
+        success = False
+        if on_target:
+            assert ref is not None
+            chosen = max(on_target, key=lambda t: t.metric if t.metric is not None else -math.inf)
+            success = ref_done and ref.target is None
+            if ref_done and ref.target is not None:
+                message += (
+                    f"; best {ref.metric} {chosen.metric:.2f} {ref.unit} is below the {ref.target:g} {ref.unit} goal"
+                )
+        elif ref_done:  # on target, but the figure of merit could not be read
+            return TuneResult(True, values, response, iterations, message)
+        else:
+            assert best is not None
+            chosen = best
+        if chosen.values != values:
+            log.info("restoring the best settings (solve %d) and solving once more", chosen.index)
+            values = dict(chosen.values)
             solver.set_variables(values)
             response = solver.solve()
-            iterations.append(self._record(len(iterations) + 1, values, response))
-        return TuneResult(False, values, response, iterations, message)
+            final = self._record(len(iterations) + 1, values, response)
+            if ref is not None and on_target:
+                final = replace(final, metric=self._measure(ref, solver, response))
+            iterations.append(final)
+        return TuneResult(success, values, response, iterations, message)

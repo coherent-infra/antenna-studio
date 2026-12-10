@@ -24,9 +24,28 @@ versions follow [Semantic Versioning](https://semver.org/).
   and tuners (resonant length; ground gap for the printed monopole, reflector spacing for the Yagi).
 - Tuner goal `band` for wideband antennas (S11 at f0, steered by the -10 dB band centre), and a
   secant step that stops the resonant length from oscillating.
+- Patch array (1x2, 1x4) and EBG patch: HFSS models and tuners. The EBG cell gap is tuned for
+  peak gain once resonance and match are on target.
+- HFSS verification status per antenna variant (`antenna-studio list`, run logs, `result.json`,
+  docs/verification.md): what has been confirmed in a real HFSS solve, and what still needs a
+  full licence to confirm.
+- Tuner refine stage (bandwidth or peak gain), peak gain read from the far field, polygons with
+  holes, united conductor groups.
+- The tuner follows the S11 dip nearest f0 among the deepest, not a slightly deeper one far away.
+- The tuner never takes the edge of the sweep for a resonance, and keeps the resonant length
+  within 0.75-1.33x of its synthesized value, so it cannot report success on a feed-line resonance.
+- A solve that exceeds the Ansys Student mesh limit says so.
 - Solver errors quote the `[error]` lines AEDT wrote during the failed solve.
 
+### Changed
+- Patch array synthesis: a corporate feed whose 50 ohm element branches are whole
+  half-wavelengths from each feed point, joined through 70.7 ohm quarter-wave transformers, so
+  the input maps to the element impedance in closed form and the tuner sets the inset from the
+  measured input. The original network sat near 18 ohm in HFSS whatever its transformer length.
+  Its synthesis reference values change accordingly.
+
 ### Fixed
+- Unit tests no longer see an AEDT installed on the machine running them.
 - `--json` output is no longer mixed with PyAEDT's console messages.
 - Non-graphical sessions save the project before closing it, so solved results are kept.
 - AEDT installs found by folder scan or `aedt.root` now start: the session sets the installer

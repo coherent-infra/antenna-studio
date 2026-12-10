@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from fakes import FakeData, FakeHfss
 
-from antenna_studio import registry, workflows
+from antenna_studio import registry, verification, workflows
 from antenna_studio.config.settings import load_settings
 from antenna_studio.core.errors import DesignInputError, SolverError
 from antenna_studio.solver.aedt import backend as backend_mod
@@ -238,9 +238,11 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     assert bad.exit_code == 1 and "not available yet" in bad.output
 
     listing = runner.invoke(app, ["list"])
-    assert "HFSS build" in listing.output
-    rows = {line.split()[0]: line for line in listing.output.splitlines()[2:]}
-    assert "yes" in rows["patch"] and "yes" not in rows["horn"]
+    assert "HFSS" in listing.output
+    rows = {line.split()[0]: line.split() for line in listing.output.splitlines()[2:] if line.strip()}
+    assert "verified" in rows["patch"]
+    assert "unverified" in rows["patch_array"]
+    assert "verified" not in rows["horn"] and "unverified" not in rows["horn"]
 
 
 def test_solver_error_quotes_aedt_errors(tmp_path: Path) -> None:
@@ -282,3 +284,39 @@ def test_cli_json_output_stays_clean_when_pyaedt_prints(
     )
     assert out.exit_code == 0, out.output
     assert json.loads(out.stdout)["antenna"] == "patch"
+
+
+def test_student_mesh_limit_is_explained(tmp_path: Path) -> None:
+    log = tmp_path / "batch.log"
+    log.write_text("", encoding="utf-8")
+
+    class Failing(FakeHfss):
+        def analyze_setup(self, *a: Any, **k: Any) -> bool:
+            log.write_text(
+                "[error] Setup1: Mesh size (66393 volume elements) is greater than the limit for simulation "
+                "in Ansys Electronics Desktop Student.\n",
+                encoding="utf-8",
+            )
+            return False
+
+    with pytest.raises(SolverError, match="Student licence allows"):
+        AedtSolver(Failing(), _patch_model(), batch_log=log).solve()
+
+
+def test_runs_report_their_verification(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    settings = load_settings(None, projects={"dir": tmp_path})
+    res = workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="build")
+    summary = json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))
+    assert summary["verification"]["status"] == "verified"
+    assert "not been verified" not in (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
+
+    req = registry.get("patch_array").request(f0=2.4, substrate="FR4", h=1.6, n_elements=4)
+    res = workflows.run(req, settings, mode="build")
+    summary = json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))
+    assert summary["verification"] == {
+        "variant": "patch_array-1x4",
+        "status": "unverified",
+        "detail": verification.lookup("patch_array-1x4").detail,
+    }
+    log = (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
+    assert "patch_array-1x4 has not been verified in a real HFSS solve yet" in log

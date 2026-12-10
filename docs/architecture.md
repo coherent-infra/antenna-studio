@@ -84,7 +84,9 @@ R(y) = R_edge cos²(πy/L) for the inset depth directly; knobs without a closed 
 Narrowband antennas use the goal `resonance` (deepest dip within tolerance of f0); wideband ones
 use `band` (S11 at f0, steered by the centre of the -10 dB band), because their deepest dip can
 jump between several shallow minima. Once two solves bracket f0 the next length is interpolated
-between them, so the length cannot oscillate. If the targets are not met, the best settings seen
+between them, so the length cannot oscillate. An optional refine stage then steps one more
+variable for a figure of merit (bandwidth, or peak gain as for the EBG cell gap),
+re-correcting frequency and match after every move, and keeps the best on-target state. If the targets are not met, the best settings seen
 are restored and solved again.
 
 Wire rods are drawn as 12-sided prisms: AEDT's mesher crashed on a Yagi with five true curved
