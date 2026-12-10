@@ -12,16 +12,13 @@ import typing
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
-    QPlainTextEdit,
-    QProgressBar,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -33,8 +30,9 @@ from antenna_studio.config.settings import load_settings
 from antenna_studio.core import registry
 from antenna_studio.core.antenna import AntennaDefinition, SubstrateUse
 from antenna_studio.core.errors import AntennaStudioError
-from antenna_studio.gui.widgets import Badge, Card, FitImage, JobBridge, fill, label, page_header, row, table
-from antenna_studio.jobs import Event, Job, JobState
+from antenna_studio.gui.run_panel import RunPanel
+from antenna_studio.gui.widgets import Badge, Card, FitImage, JobBridge, field, fill, label, page_header, row, table
+from antenna_studio.jobs import Job
 from antenna_studio.jobs.runner import run_build
 from antenna_studio.materials import substrates as catalogue
 
@@ -165,20 +163,20 @@ class DesignPage(QWidget):
         self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         self.form.setVerticalSpacing(10)
         self.form.setHorizontalSpacing(12)
-        form_card.body.addWidget(self._field("Antenna", self.antenna))
+        form_card.body.addWidget(field("Antenna", self.antenna))
         form_card.body.addWidget(self.summary)
-        form_card.body.addWidget(self._field("Design frequency", self.f0))
+        form_card.body.addWidget(field("Design frequency", self.f0))
         form_card.body.addWidget(self.f0_hint)
         self.sub_box = QWidget()
         sub = QVBoxLayout(self.sub_box)
         sub.setContentsMargins(0, 0, 0, 0)
         sub.setSpacing(10)
-        sub.addWidget(self._field("Substrate", self.substrate))
+        sub.addWidget(field("Substrate", self.substrate))
         sub.addWidget(
             row(
-                self._field("Thickness", self.h),
-                self._field("εr", self.er),
-                self._field("tan δ", self.tand),
+                field("Thickness", self.h),
+                field("εr", self.er),
+                field("tan δ", self.tand),
                 stretch_last=True,
             )
         )
@@ -219,55 +217,18 @@ class DesignPage(QWidget):
         preview.body.addWidget(self.notes)
         right.addWidget(preview, 3)
 
-        run = Card("Run")
-        self.status = Badge("Ready", "neutral")
-        self.step = label("", "hint", wrap=False)
-        self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.setObjectName("danger")
-        self.cancel_btn.clicked.connect(self.cancel)
-        self.cancel_btn.setEnabled(False)
-        run.body.addWidget(row(self.status, self.step, stretch_last=False))
-        self.progress = QProgressBar()
-        self.progress.setTextVisible(False)
-        self.progress.setFixedHeight(6)
-        self.progress.setRange(0, 1)
-        run.body.addWidget(self.progress)
-        self.console = QPlainTextEdit()
-        self.console.setObjectName("console")
-        self.console.setReadOnly(True)
-        self.console.setMaximumBlockCount(5000)
-        run.body.addWidget(self.console, 1)
-        self.result = label("", "hint")
-        self.open_report = QPushButton("Open report")
-        self.open_folder = QPushButton("Open folder")
-        self.open_report.setEnabled(False)
-        self.open_folder.setEnabled(False)
-        self.open_report.clicked.connect(lambda: self._open("report.html"))
-        self.open_folder.clicked.connect(lambda: self._open(""))
-        run.body.addWidget(self.result)
-        run.body.addWidget(row(self.open_report, self.open_folder, self.cancel_btn))
-        right.addWidget(run, 2)
+        self.run = RunPanel(bridge)
+        self.run.busy_changed.connect(lambda _: self._set_buttons())
+        right.addWidget(self.run, 2)
 
-        self.run_dir: Path | None = None
         self.antenna.currentIndexChanged.connect(self._antenna_changed)
         self.substrate.currentIndexChanged.connect(self._substrate_changed)
         for w in (self.f0, self.h, self.er, self.tand):
             w.valueChanged.connect(self._debounce.start)
-        bridge.job_event.connect(self._on_event)
-        bridge.done.connect(self._on_done)
         self.antenna.setCurrentIndex(max(0, self.antenna.findData("patch")))
         self._antenna_changed()
 
     # ------------------------------------------------------------------ form
-    def _field(self, text: str, widget: QWidget) -> QWidget:
-        box = QWidget()
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(4)
-        lay.addWidget(label(text, "fieldLabel", wrap=False))
-        lay.addWidget(widget)
-        return box
-
     @property
     def definition(self) -> AntennaDefinition:
         return registry.get(self.antenna.currentData())
@@ -295,7 +256,7 @@ class DesignPage(QWidget):
                 old.deleteLater()
         self.params = [ParamField(k, f) for k, f in d.Params.model_fields.items()]
         for p in self.params:
-            self.params_layout.addWidget(self._field(p.label, p.widget))
+            self.params_layout.addWidget(field(p.label, p.widget))
             p.changed_signal().connect(self._debounce.start)
         self._substrate_changed()
 
@@ -364,11 +325,9 @@ class DesignPage(QWidget):
 
     # ------------------------------------------------------------------ runs
     def _set_buttons(self) -> None:
-        running = self.job is not None and not self.job.state.done
         ok = self.definition.can_build and not self.error.text()
         for b in (self.build_btn, self.solve_btn, self.tune_btn):
-            b.setEnabled(ok and not running)
-        self.cancel_btn.setEnabled(running)
+            b.setEnabled(ok and not self.run.busy)
 
     def start(self, mode: str) -> None:
         try:
@@ -376,64 +335,8 @@ class DesignPage(QWidget):
         except (AntennaStudioError, ValueError) as e:
             self.error.setText(str(e))
             return
-        settings = load_settings()
-        self.console.clear()
-        self.result.setText("")
-        self.run_dir = None
-        self.open_report.setEnabled(False)
-        self.open_folder.setEnabled(False)
-        self.status.set(f"{mode.capitalize()} running", "running")
-        self.step.setText("")
-        self.progress.setRange(0, 0)
-        self.job = self.bridge.submit(self.target, req, settings, mode, label=f"{self.definition.label} {mode}")
-        self._set_buttons()
-
-    def cancel(self) -> None:
-        if self.job is not None and not self.job.state.done:
-            self.bridge.cancel(self.job.id)
-            self.step.setText("Stopping after the current solve...")
-
-    def _on_event(self, ev: Event) -> None:
-        if self.job is None or ev.job_id != self.job.id or ev.kind != "log":
-            return
-        self.console.appendPlainText(ev.message)
-        m = _SOLVE.search(ev.message)
-        if m:
-            self.step.setText(f"Solve {m.group(1)}")
-
-    def _on_done(self, job: Job) -> None:
-        if self.job is None or job.id != self.job.id:
-            return
-        self.progress.setRange(0, 1)
-        self.progress.setValue(1)
-        self.step.setText("")
-        if job.state is JobState.FINISHED:
-            s = job.result or {}
-            tune = s.get("tuning")
-            if tune:
-                self.status.set(
-                    "Targets met" if tune["success"] else "Targets not met", "met" if tune["success"] else "not_met"
-                )
-            else:
-                self.status.set(f"{s.get('mode', 'run').capitalize()} finished", "met")
-            self.result.setText(_result_text(s))
-            if s.get("project"):
-                self.run_dir = Path(s["project"]).parent
-                self.open_folder.setEnabled(True)
-                self.open_report.setEnabled((self.run_dir / "report.html").exists())
-        elif job.state is JobState.CANCELLED:
-            self.status.set("Cancelled", "neutral")
-            self.result.setText(job.error)
-        else:
-            self.status.set("Failed", "failed")
-            self.result.setText(job.error.splitlines()[0] if job.error else "the run failed")
-            if job.error and "\n" in job.error.strip():  # a traceback: the full text goes in the log
-                self.console.appendPlainText(job.error)
-        self._set_buttons()
-
-    def _open(self, name: str) -> None:
-        if self.run_dir is not None:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.run_dir / name if name else self.run_dir)))
+        title = f"{mode.capitalize()} running"
+        self.run.start(self.target, req, load_settings(), mode, title=title, label=f"{self.definition.label} {mode}")
 
 
 _UNITS = {"_mm": "mm", "_ohm": "Ω", "_ghz": "GHz", "_dbi": "dBi", "_db": "dB", "_deg": "°", "_pct": "%", "_pf": "pF"}
@@ -447,19 +350,4 @@ def quantity_row(key: str, value: float) -> list[str]:
     return [key, f"{value:.4g}".replace("-", "−")]
 
 
-def _result_text(s: dict[str, Any]) -> str:
-    parts = []
-    r = s.get("result") or {}
-    if r:
-        parts.append(f"S11 minimum {r['s11_min_db']:.2f} dB at {r['f_res_ghz']:.4f} GHz".replace("-", "−"))
-        band = r.get("band_10db_ghz")
-        if band:
-            parts.append(f"−10 dB band {band[0]:.4f}–{band[1]:.4f} GHz")
-    t = s.get("tuning")
-    if t:
-        parts.append(f"{t['solves']} solve{'s' if t['solves'] != 1 else ''}")
-    parts.append(f"run folder {Path(s['project']).parent.name}" if s.get("project") else "")
-    return " · ".join(p for p in parts if p)
-
-
-__all__ = ["DesignPage"]
+__all__ = ["DesignPage", "quantity_row"]

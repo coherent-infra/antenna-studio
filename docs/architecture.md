@@ -171,7 +171,9 @@ the Design page builds its form from each antenna's `Params` model, previews syn
 model's geometry without HFSS (`reporting.figures`), and runs builds and tunes through
 `jobs.JobRunner`, which `gui.widgets.JobBridge` polls from a Qt timer so the window never blocks.
 The look is the reports' palette and the bundled Poppins (`gui/theme.py`). Tests drive it with
-Qt's offscreen platform.
+Qt's offscreen platform. The Tune project and Custom pages work the same way (`core.aedt_file` and
+`custom.build` read their inputs without HFSS), and every page runs its job through one shared
+`gui.run_panel.RunPanel`.
 
 `jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
 back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`

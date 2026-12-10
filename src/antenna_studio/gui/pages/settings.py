@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from antenna_studio.config import paths
 from antenna_studio.config.settings import load_settings, save_settings
-from antenna_studio.gui.widgets import Card, fill, label, page_header, row, table
+from antenna_studio.gui.widgets import Card, field, fill, label, page_header, row, table
 
 
 class SettingsPage(QWidget):
@@ -49,7 +49,7 @@ class SettingsPage(QWidget):
         aedt.body.addWidget(self.installs)
         self.version = QComboBox()
         self.headless = QCheckBox("Run AEDT without its window (servers, clusters)")
-        aedt.body.addWidget(self._field("Version to use", self.version))
+        aedt.body.addWidget(field("Version to use", self.version))
         aedt.body.addWidget(self.headless)
         lay.addWidget(aedt)
 
@@ -66,8 +66,8 @@ class SettingsPage(QWidget):
         self.min_free.setRange(0, 500)
         self.min_free.setSuffix(" GB")
         self.open_browser = QCheckBox("Open the design report when a run ends")
-        proj.body.addWidget(self._field("Projects folder", pick))
-        proj.body.addWidget(self._field("Refuse to start below this much free disk space", self.min_free))
+        proj.body.addWidget(field("Projects folder", pick))
+        proj.body.addWidget(field("Refuse to start below this much free disk space", self.min_free))
         proj.body.addWidget(self.open_browser)
         lay.addWidget(proj)
 
@@ -80,9 +80,9 @@ class SettingsPage(QWidget):
         set_key = QPushButton("Save API key")
         set_key.clicked.connect(self._set_key)
         self.key_state = label("", "hint")
-        ai.body.addWidget(self._field("Provider", self.provider))
-        ai.body.addWidget(self._field("Model", self.model))
-        ai.body.addWidget(self._field("Endpoint URL", self.base_url))
+        ai.body.addWidget(field("Provider", self.provider))
+        ai.body.addWidget(field("Model", self.model))
+        ai.body.addWidget(field("Endpoint URL", self.base_url))
         ai.body.addWidget(row(set_key, self.key_state))
         lay.addWidget(ai)
         lay.addStretch(1)
@@ -94,15 +94,6 @@ class SettingsPage(QWidget):
         outer.addWidget(row(save, self.saved))
         self.provider.currentIndexChanged.connect(self._key_state)
         self.load()
-
-    def _field(self, text: str, widget: QWidget) -> QWidget:
-        box = QWidget()
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(4)
-        lay.addWidget(label(text, "fieldLabel", wrap=False))
-        lay.addWidget(widget)
-        return box
 
     def load(self) -> None:
         from antenna_studio.assistant.providers import PROVIDERS

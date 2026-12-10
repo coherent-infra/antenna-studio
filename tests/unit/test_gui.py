@@ -64,7 +64,7 @@ def settings_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path.write_text(f'[projects]\ndir = "{(tmp_path / "projects").as_posix()}"\n', encoding="utf-8")
     real = settings_mod.load_settings
     monkeypatch.setattr(settings_mod, "load_settings", lambda config_file=None, **kw: real(config_file or path, **kw))
-    for mod in ("design", "runs", "settings"):
+    for mod in ("design", "project", "custom", "runs", "settings"):
         monkeypatch.setattr(
             f"antenna_studio.gui.pages.{mod}.load_settings",
             lambda config_file=None, **kw: real(config_file or path, **kw),
@@ -153,24 +153,24 @@ def test_a_run_streams_its_log_and_shows_the_result(window: Any, app: QApplicati
     pick(page, "patch")
     page.refresh_preview()
     page.start("tune")
-    assert not page.tune_btn.isEnabled() and page.cancel_btn.isEnabled()
-    settle(app, lambda: page.job is not None and page.job.state.done)
-    settle(app, lambda: page.status.text() == "Targets met")
-    assert "solve 2: resonance 2.45 GHz" in page.console.toPlainText()
-    assert "S11 minimum −21.30 dB at 2.4502 GHz" in page.result.text() and "2 solves" in page.result.text()
-    assert page.open_folder.isEnabled() and not page.open_report.isEnabled()  # no report in the fake folder
-    assert page.tune_btn.isEnabled() and not page.cancel_btn.isEnabled()
+    assert not page.tune_btn.isEnabled() and page.run.cancel_btn.isEnabled()
+    settle(app, lambda: page.run.job is not None and page.run.job.state.done)
+    settle(app, lambda: page.run.status.text() == "Targets met")
+    assert "solve 2: resonance 2.45 GHz" in page.run.console.toPlainText()
+    assert "S11 minimum −21.30 dB at 2.4502 GHz" in page.run.result.text() and "2 solves" in page.run.result.text()
+    assert page.run.open_folder.isEnabled() and not page.run.open_report.isEnabled()  # no report in the fake folder
+    assert page.tune_btn.isEnabled() and not page.run.cancel_btn.isEnabled()
 
 
 def test_a_run_can_be_cancelled(window: Any, app: QApplication) -> None:
     page = window.design
     page.target = slow_run
     page.start("tune")
-    settle(app, lambda: page.step.text().startswith("Solve"))
-    page.cancel()
-    settle(app, lambda: page.job is not None and page.job.state.done)
-    settle(app, lambda: page.status.text() == "Cancelled")
-    assert "cancelled before the next solve" in page.result.text()
+    settle(app, lambda: page.run.step.text().startswith("Solve"))
+    page.run.cancel()
+    settle(app, lambda: page.run.job is not None and page.run.job.state.done)
+    settle(app, lambda: page.run.status.text() == "Cancelled")
+    assert "cancelled before the next solve" in page.run.result.text()
 
 
 # ------------------------------------------------------------------ runs and settings
@@ -212,3 +212,95 @@ def test_settings_are_saved_to_config_toml(window: Any, settings_file: Path) -> 
     assert s.aedt.non_graphical is True and s.projects.min_free_gb == 5.0
     assert s.assistant.provider == "gemini" and s.assistant.model == "gemini-4-carbon"
     assert s.projects.dir == settings_file.parent / "projects"
+
+
+# ------------------------------------------------------------------ tune project
+def fake_project_run(request: Any, settings: Any, stop: Callable[[], bool]) -> dict[str, Any]:
+    log.info("solve 1 (start): L=28 -> dip 2.35 GHz")
+    names = ",".join(f"{v.name}:{'f' if v.frequency else 's'}:{v.lo:g}-{v.hi:g}" for v in request.variables)
+    log.info("request %s %s %s %s", request.design, names, request.band_ghz, request.max_solves)
+    return {"mode": "tune-project", "tuning": {"success": True, "solves": 1}}
+
+
+def test_tune_project_reads_the_project_and_runs(window: Any, app: QApplication, tmp_path: Path) -> None:
+    from test_project_tune import AEDT_TEXT
+
+    path = tmp_path / "my antenna.aedt"
+    path.write_text(AEDT_TEXT, encoding="utf-8")
+    page = window.project
+    page.target = fake_project_run
+    assert not page.tune_btn.isEnabled()  # nothing chosen yet
+    page.load(path)
+    assert [page.design.itemText(i) for i in range(page.design.count())] == ["Patch", "Horn"]
+    assert "setups: Setup1" in page.contents.text() and "ports: P1" in page.contents.text()
+    rows = {r.name: r for r in page.rows}
+    assert set(rows) == {"L", "W", "y0", "Wg", "$sub_er"}
+    assert not rows["Wg"].tune.isEnabled()  # an expression cannot be tuned
+    assert rows["L"].shown == "28 mm" and rows["L"].lo.value() == pytest.approx(19.6)
+    assert not page.tune_btn.isEnabled()
+    rows["L"].tune.setChecked(True)
+    rows["L"].role.setCurrentIndex(1)  # frequency
+    rows["y0"].tune.setChecked(True)
+    page.band.setChecked(True)
+    page.lo.setValue(2.3)
+    page.hi.setValue(2.6)
+    page.max_solves.setValue(12)
+    assert page.tune_btn.isEnabled()
+    page.start()
+    settle(app, lambda: page.run.job is not None and page.run.job.state.done)
+    settle(app, lambda: page.run.status.text() == "Targets met")
+    assert "request Patch L:f:19.6-36.4,y0:s:7-13 (2.3, 2.6) 12" in page.run.console.toPlainText()
+
+
+def test_tune_project_reports_bad_choices(window: Any, tmp_path: Path) -> None:
+    from test_project_tune import AEDT_TEXT
+
+    path = tmp_path / "p.aedt"
+    path.write_text(AEDT_TEXT, encoding="utf-8")
+    page = window.project
+    page.load(path)
+    row = next(r for r in page.rows if r.name == "L")
+    row.tune.setChecked(True)
+    row.lo.setValue(40.0)  # above the maximum
+    page.start()
+    assert "minimum must be below the maximum" in page.error.text() and page.run.job is None
+
+
+# ------------------------------------------------------------------ custom
+def fake_spec_run(path: Any, settings: Any, mode: str, stop: Callable[[], bool]) -> dict[str, Any]:
+    log.info("spec %s %s", Path(path).name, mode)
+    return {"mode": mode, "tuning": {"success": False, "solves": 3}}
+
+
+def test_custom_checks_previews_saves_and_runs(window: Any, app: QApplication, settings_file: Path) -> None:
+    page = window.custom
+    page.target = fake_spec_run
+    assert page.valid and page.state.text() == "Specification OK"  # New starts from the worked example
+    assert page.tuned.rowCount() == 2 and not page.figure.pixmap().isNull()
+    text = page.editor.toPlainText()
+    page.editor.setPlainText(text.replace('"min": 3', '"min": 12'))
+    page.check()
+    assert not page.valid and "1 problem" in page.state.text() and "min < value < max" in page.problems.text()
+    assert not page.tune_btn.isEnabled()
+    page.editor.setPlainText("{ not json")
+    page.check()
+    assert "not valid JSON" in page.problems.text()
+    page.editor.setPlainText(text)
+    page.start("tune")  # an unsaved spec is saved to <projects>/specs first
+    saved = settings_file.parent / "projects" / "specs" / "2_45_ghz_inset_fed_patch.json"
+    assert saved.exists() and page.path == saved and not page.dirty
+    settle(app, lambda: page.run.job is not None and page.run.job.state.done)
+    settle(app, lambda: page.run.status.text() == "Targets not met")
+    assert "spec 2_45_ghz_inset_fed_patch.json tune" in page.run.console.toPlainText()
+
+
+def test_custom_opens_a_file(window: Any, tmp_path: Path) -> None:
+    from antenna_studio.gui.pages.custom import example_text
+
+    path = tmp_path / "mine.json"
+    path.write_text(example_text().replace("2.45 GHz inset-fed patch", "My patch"), encoding="utf-8")
+    page = window.custom
+    page.open(path)
+    assert page.path == path and not page.dirty and page.valid and str(path) == page.file.text()
+    page.editor.insertPlainText(" ")
+    assert page.dirty and page.file.text().endswith("(changed)")

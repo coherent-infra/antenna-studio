@@ -95,6 +95,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   background with a live log, solve counter and cancel; Runs page listing every run folder with
   its result and report; Settings page for the AEDT installation, projects folder and the AI
   assistant's provider and key, saved to `config.toml`.
+- Desktop app: Tune project page (open an `.aedt`, tick the variables to tune with their role and
+  range, tune a copy) and Custom page (edit a JSON specification with a check and a geometry preview
+  as you type, save it, and build, solve or tune it). The run panel (live log, solve counter,
+  cancel, result and report) is shared by every page.
 - Every tuner states its requirements as data (`checks()`), shown as the report's requirements
   table and stored in `result.json`.
 

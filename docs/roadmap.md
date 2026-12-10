@@ -5,7 +5,7 @@
 | **Foundations** | Package layout, closed-form synthesis for all 17 antenna types, substrate and waveguide catalogues, AEDT discovery and PyAEDT adapter, CLI `doctor` / `list` / `substrates` / `synth` | done |
 | **Build and tune** | Parametric HFSS models for every antenna, antenna-specific tuners, background job runner, CLI `build` / `tune` / `tune-project` | in progress: model layer, HFSS drawing and solving, `build` / `solve` / `tune`; every type builds and tunes; Vivaldi, BSFA, helix and U-slot patch tune but do not yet meet their targets; `tune-project` and the background job runner done |
 | **Reports and custom designs** | HTML / Markdown design reports, JSON specification for custom antennas, optional AI design assistant | done |
-| **Desktop app** | PySide6 app: designer, project tuner, assistant, live job console, settings | in progress: designer with live preview, background runs with live log and cancel, run history and settings done; project tuner and custom specifications next, then the assistant (with a native Gemini backend) |
+| **Desktop app** | PySide6 app: designer, project tuner, assistant, live job console, settings | in progress: designer with live preview, background runs with live log and cancel, project tuner, custom specifications, run history and settings done; the assistant (with a native Gemini backend) next |
 | **1.0** | PyPI release, Windows installer, documentation site, finite-conductivity and dispersive-material options | planned |
 
 Known design work: the U-slot patch is now probe-fed on a thick, low-permittivity board and is

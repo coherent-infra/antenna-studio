@@ -16,7 +16,9 @@ from PySide6.QtWidgets import (
 )
 
 import antenna_studio
+from antenna_studio.gui.pages.custom import CustomPage
 from antenna_studio.gui.pages.design import DesignPage
+from antenna_studio.gui.pages.project import ProjectPage
 from antenna_studio.gui.pages.runs import RunsPage
 from antenna_studio.gui.pages.settings import SettingsPage
 from antenna_studio.gui.widgets import JobBridge, label
@@ -29,6 +31,8 @@ class MainWindow(QMainWindow):
         self.resize(1280, 820)
         self.bridge = JobBridge(parent=self)
         self.design = DesignPage(self.bridge)
+        self.project = ProjectPage(self.bridge)
+        self.custom = CustomPage(self.bridge)
         self.runs = RunsPage()
         self.settings = SettingsPage(config_file)
 
@@ -47,7 +51,14 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.nav = QButtonGroup(self)
         self.nav.setExclusive(True)
-        for i, (name, page) in enumerate((("Design", self.design), ("Runs", self.runs), ("Settings", self.settings))):
+        pages = (
+            ("Design", self.design),
+            ("Tune project", self.project),
+            ("Custom", self.custom),
+            ("Runs", self.runs),
+            ("Settings", self.settings),
+        )
+        for i, (name, page) in enumerate(pages):
             btn = QPushButton(name)
             btn.setObjectName("nav")
             btn.setCheckable(True)

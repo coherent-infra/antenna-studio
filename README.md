@@ -90,8 +90,10 @@ antenna-studio gui
 
 Choose an antenna, its frequency, board and parameters; the starting dimensions and a drawing of
 the geometry update as you type. Build, Solve and Tune run in the background with a live log and
-can be cancelled; the result links to the design report. Runs lists every run folder, and Settings
-chooses the AEDT installation, the projects folder and the assistant's provider.
+can be cancelled; the result links to the design report. Tune project opens your own `.aedt` file,
+lists its variables to tick, and tunes a copy. Custom edits a JSON specification with a check and a
+preview as you type. Runs lists every run folder, and Settings chooses the AEDT installation, the
+projects folder and the assistant's provider.
 
 **Command line**
 
@@ -150,7 +152,7 @@ print(model.bounds())
 *Available now: `doctor`, `list`, `substrates`, `synth`, the Python API, and `build` / `solve` /
 `tune` for all 17 types (`antenna-studio list` shows which build in HFSS and which are
 verified), `tune-project`, custom antennas, design reports, the AI assistant, and the desktop app's
-Design, Runs and Settings pages. What comes next is on the [roadmap](docs/roadmap.md).*
+Design, Tune project, Custom, Runs and Settings pages. What comes next is on the [roadmap](docs/roadmap.md).*
 
 ---
 

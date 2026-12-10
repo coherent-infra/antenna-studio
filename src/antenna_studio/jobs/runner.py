@@ -76,6 +76,13 @@ def run_build(request: Any, settings: Any, mode: str, stop: Callable[[], bool], 
     return workflows.run(request, settings, mode=mode, stop=stop, **kw).summary()
 
 
+def run_spec(spec_path: Any, settings: Any, mode: str, stop: Callable[[], bool], **kw: Any) -> Any:
+    """Job target for ``workflows.run_custom`` (a custom antenna specification): returns the run's summary."""
+    from antenna_studio import workflows
+
+    return workflows.run_custom(spec_path, settings, mode=mode, stop=stop, **kw).summary()
+
+
 def run_project(request: Any, settings: Any, stop: Callable[[], bool], **kw: Any) -> Any:
     """Job target for ``workflows.run_project``: returns the run's summary."""
     from antenna_studio import workflows

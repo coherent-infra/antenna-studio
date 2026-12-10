@@ -93,6 +93,17 @@ def label(text: str, name: str = "", wrap: bool = True) -> QLabel:
     return w
 
 
+def field(text: str, widget: QWidget) -> QWidget:
+    """A widget with its label above it."""
+    box = QWidget()
+    lay = QVBoxLayout(box)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(4)
+    lay.addWidget(label(text, "fieldLabel", wrap=False))
+    lay.addWidget(widget)
+    return box
+
+
 def page_header(title: str, subtitle: str) -> QWidget:
     box = QWidget()
     lay = QVBoxLayout(box)
@@ -144,8 +155,9 @@ def fill(t: QTableWidget, rows: Sequence[Sequence[Any]]) -> None:
             t.setItem(i, j, item)
     t.resizeRowsToContents()
     if t.property("fit_rows"):  # a short list: exactly as tall as its rows
-        h = t.horizontalHeader().height() + sum(t.rowHeight(i) for i in range(t.rowCount())) + 4
-        t.setFixedHeight(max(h, t.horizontalHeader().height() + 36))
+        head = max(t.horizontalHeader().height(), t.horizontalHeader().sizeHint().height())  # before it is shown
+        h = head + sum(t.rowHeight(i) for i in range(t.rowCount())) + 6
+        t.setFixedHeight(max(h, head + 36))
 
 
 class JobBridge(QObject):
@@ -186,4 +198,4 @@ class JobBridge(QObject):
         self.runner.shutdown()
 
 
-__all__ = ["Badge", "Card", "Event", "JobBridge", "fill", "label", "page_header", "row", "table"]
+__all__ = ["Badge", "Card", "Event", "FitImage", "JobBridge", "field", "fill", "label", "page_header", "row", "table"]
