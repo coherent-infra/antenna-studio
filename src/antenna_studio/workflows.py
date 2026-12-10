@@ -24,6 +24,7 @@ from antenna_studio.core.geometry import Model
 from antenna_studio.core.models import DesignRequest
 from antenna_studio.core.results import PortResponse
 from antenna_studio.tuning.project import TunedVar
+from antenna_studio.tuning.ranges import knob_ranges
 from antenna_studio.tuning.resonance import TuneResult
 from antenna_studio.utils.system import check_disk_space
 
@@ -125,9 +126,46 @@ class RunResult:
     response: PortResponse | None = None
     tune: TuneResult | None = None
     files: list[Path] = field(default_factory=list)
+    mode: str = "build"
+    label: str = ""
+    f0_meaning: str = ""
+    tuner: str = ""  # tuner class name
+    knobs: list[str] = field(default_factory=list)
+    ranges: dict[str, tuple[float, float]] = field(default_factory=dict)  # allowed range of each tuned variable
+    peak_gain_dbi: float | None = None
+    versions: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
+        final = self.tune.values if self.tune is not None else {}
         out: dict[str, Any] = {
+            "kind": "antenna",
+            "mode": self.mode,
+            "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.ctx.started)),
+            "label": self.label,
+            "f0_meaning": self.f0_meaning,
+            "command": command_line(self.request, self.mode),
+            "versions": self.versions,
+            "variables": [
+                {
+                    "name": v.name,
+                    "unit": v.unit,
+                    "description": v.description,
+                    "start": v.value,
+                    "final": final.get(v.name, v.value),
+                    "tuned": v.name in self.knobs,
+                    "range": list(self.ranges[v.name]) if v.name in self.ranges else None,
+                }
+                for v in self.model.variables
+            ],
+            "plan": {
+                "f_adapt_ghz": self.model.plan.f_adapt_ghz,
+                "sweep_ghz": [self.model.plan.sweep_start_ghz, self.model.plan.sweep_stop_ghz],
+                "sweep_points": self.model.plan.sweep_points,
+                "sweep_type": self.model.plan.sweep_type,
+                "max_passes": self.model.plan.max_passes,
+                "max_delta_s": self.model.plan.max_delta_s,
+                "wave_port": any(type(pt).__name__ == "WavePort" for pt in self.model.ports),
+            },
             "antenna": self.request.antenna,
             "f0_ghz": self.request.f0_ghz,
             "substrate": self.request.substrate.model_dump() if self.request.substrate else None,
@@ -152,12 +190,18 @@ class RunResult:
                 "s11_at_f0_db": round(r.s11_at(self.request.f0_ghz), 2),
                 "band_10db_ghz": [round(bw[0], 5), round(bw[1], 5)] if bw else None,
                 "zin_at_res_ohm": _complex(r.zin_at(r.f_res_ghz)),
+                "zin_at_f0_ohm": _complex(r.zin_at(self.request.f0_ghz)),
+                "peak_gain_dbi": None if self.peak_gain_dbi is None else round(self.peak_gain_dbi, 2),
             }
         t = self.tune
         if t is not None:
             out["tuning"] = {
+                "tuner": self.tuner,
+                "knobs": self.knobs,
                 "success": t.success,
                 "message": t.message,
+                "checks": [c.as_dict() for c in t.checks],
+                "measured": {k: round(v, 4) for k, v in t.measured.items()},
                 "solves": t.solves,
                 "final_values_mm": {k: round(v, 4) for k, v in t.values.items()},
                 "iterations": [
@@ -165,6 +209,7 @@ class RunResult:
                         "values_mm": {k: round(v, 4) for k, v in it.values.items()},
                         "f_res_ghz": round(it.f_res_ghz, 5),
                         "s11_min_db": round(it.s11_min_db, 2),
+                        "s11_at_f0_db": round(it.s11_f0_db, 2),
                         "zin_ohm": _complex(it.zin_ohm),
                         **({"metric": round(it.metric, 3)} if it.metric is not None else {}),
                         **({"axial_ratio_db": round(it.axial_ratio_db, 2)} if it.axial_ratio_db is not None else {}),
@@ -174,6 +219,77 @@ class RunResult:
             }
         out["files"] = [str(p) for p in self.files]
         return out
+
+
+def command_line(request: DesignRequest, mode: str) -> str:
+    """The CLI command that repeats a run (``build``, ``solve`` or ``tune``)."""
+    parts = ["antenna-studio", mode, request.antenna, "--f0", f"{request.f0_ghz:g}GHz"]
+    sub = request.substrate
+    if sub is not None:
+        name = f'"{sub.name}"' if " " in sub.name else sub.name
+        parts += ["--substrate", name, "--h", f"{sub.h_mm:g}mm"]
+        if sub.name.lower() == "custom":
+            parts += ["--er", f"{sub.er:g}", "--tand", f"{sub.tand:g}"]
+    for k, v in sorted(request.params.items()):
+        parts += ["-p", f"{k}={v}"]
+    return " ".join(parts)
+
+
+def save_response_csv(resp: PortResponse, path: Path) -> Path:
+    """Frequency, |S11| and Zin of a solve, one row per frequency point."""
+    lines = ["f_ghz,s11_db,re_zin_ohm,im_zin_ohm"]
+    z = resp.zin
+    for i, f in enumerate(resp.f_ghz):
+        re_z = f"{z[i].real:.6g}" if z is not None else ""
+        im_z = f"{z[i].imag:.6g}" if z is not None else ""
+        lines.append(f"{f:.6f},{resp.s11_db[i]:.5f},{re_z},{im_z}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def project_command_line(q: Any) -> str:
+    """The CLI command that repeats a ``tune-project`` run."""
+    path = str(q.path)
+    parts = ["antenna-studio", "tune-project", f'"{path}"' if " " in path else path, "--f0", f"{q.f0_ghz:g}GHz"]
+    for v in q.variables:
+        spec = v.name + (":freq" if v.frequency else "")
+        if v.lo is not None and v.hi is not None:
+            spec += f"={v.lo:g}:{v.hi:g}"
+        parts += ["--var", spec]
+    if q.band_ghz:
+        parts += ["--band", f"{q.band_ghz[0]:g}:{q.band_ghz[1]:g}"]
+    for flag, value in (("--design", q.design), ("--setup", q.setup), ("--port", q.port)):
+        if value:
+            parts += [flag, f'"{value}"' if " " in value else value]
+    if q.target_db != -10.0:
+        parts += ["--target-db", f"{q.target_db:g}"]
+    if q.keep_adaptive:
+        parts.append("--keep-adaptive")
+    return " ".join(parts)
+
+
+def _versions(install: Any, backend: Any) -> dict[str, Any]:
+    import platform
+
+    import antenna_studio
+
+    return {
+        "antenna_studio": antenna_studio.__version__,
+        "python": platform.python_version(),
+        "pyaedt": getattr(backend, "version", None),
+        "aedt": getattr(install, "release", None),
+        "aedt_student": bool(getattr(install, "student", False)),
+    }
+
+
+def _write_report(out_dir: Path, files: list[Path]) -> None:
+    """Write the design report; a report problem must never fail the run that produced the data."""
+    try:
+        from antenna_studio.reporting import write_report
+
+        files.extend(write_report(out_dir))
+    except Exception as e:  # report generation is secondary to the run's own results
+        log.warning("the design report could not be written: %s", e)
 
 
 def _complex(z: complex | None) -> list[float] | None:
@@ -247,7 +363,11 @@ def run(
         log.warning(w)
     non_graphical = settings.aedt.non_graphical if graphical is None else not graphical
     ctx = RunContext.create(settings.projects.dir, request)
-    result = RunResult(request, model, ctx, check)
+    result = RunResult(request, model, ctx, check, mode=mode, label=antenna.label, f0_meaning=antenna.f0_meaning)
+    result.versions = _versions(install, backend)
+    if tuner is not None:
+        result.tuner, result.knobs = type(tuner).__name__, list(tuner.knobs)
+        result.ranges = knob_ranges(tuner, {v.name: v.value for v in model.variables})
     with ctx, working_dir(ctx.out_dir):
         log.info(
             "run %s: %s at %g GHz, mode %s, AEDT %s", ctx.name, antenna.label, request.f0_ghz, mode, install.release
@@ -270,16 +390,26 @@ def run(
                 if tuner is not None:
                     start = {k: model.variable(k).value for k in tuner.knobs}
                     result.tune = tuner.run(solver, start)
+                    result.tune.checks = tuner.checks(result.tune)
                     result.response = result.tune.response
                     log.info("tuning: %s", result.tune.message)
                 else:
                     result.response = solver.solve()
+                if model.plan.far_field:
+                    try:
+                        result.peak_gain_dbi = solver.peak_gain_db()
+                    except Exception as e:  # the gain is a report figure, never a reason to fail the run
+                        log.warning("could not read the peak gain: %s", e)
         if result.response is not None:
             title = f"{antenna.label}, {request.f0_ghz:g} GHz" + (" (tuned)" if result.tune else "")
             result.files.append(save_s11_plot(result.response, request.f0_ghz, ctx.out_dir / "s11.png", title))
+            result.files.append(save_response_csv(result.response, ctx.out_dir / "s11.csv"))
         summary_path = ctx.out_dir / "result.json"
         result.files.append(summary_path)
-        summary_path.write_text(json.dumps(result.summary(), indent=2), encoding="utf-8")
+        summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+        if result.response is not None:
+            _write_report(ctx.out_dir, result.files)
+            summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
         log.info("run finished in %.0f s", ctx.elapsed_s)
     return result
 
@@ -324,10 +454,34 @@ class ProjectRunResult:
     response: PortResponse | None = None
     tune: TuneResult | None = None
     files: list[Path] = field(default_factory=list)
+    roles: dict[str, str] = field(default_factory=dict)  # variable -> "frequency" or "shape"
+    ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
+    versions: dict[str, Any] = field(default_factory=dict)
+    command: str = ""
 
     def summary(self) -> dict[str, Any]:
         q = self.request
+        final = self.tune.values if self.tune is not None else {}
         out: dict[str, Any] = {
+            "kind": "project",
+            "mode": "tune-project",
+            "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.ctx.started)),
+            "label": Path(q.path).stem,
+            "command": self.command,
+            "versions": self.versions,
+            "variables": [
+                {
+                    "name": k,
+                    "unit": self.units.get(k, ""),
+                    "description": f"{self.roles.get(k, 'shape')} variable, tuned within {lo:.4g}–{hi:.4g}",
+                    "start": v,
+                    "final": final.get(k, v),
+                    "tuned": True,
+                    "range": [lo, hi],
+                }
+                for k, v in self.start.items()
+                for lo, hi in [self.ranges.get(k, (v, v))]
+            ],
             "source": str(q.path),
             "project": str(self.ctx.project_path),
             "design": self.design,
@@ -348,12 +502,18 @@ class ProjectRunResult:
                 "s11_at_f0_db": round(r.s11_at(q.f0_ghz), 2),
                 "band_10db_ghz": [round(bw[0], 5), round(bw[1], 5)] if bw else None,
                 "zin_at_res_ohm": _complex(r.zin_at(r.f_res_ghz)),
+                "zin_at_f0_ohm": _complex(r.zin_at(q.f0_ghz)),
+                "peak_gain_dbi": None,
             }
         t = self.tune
         if t is not None:
             out["tuning"] = {
+                "tuner": "ProjectTuner",
+                "knobs": list(self.start),
                 "success": t.success,
                 "message": t.message,
+                "checks": [c.as_dict() for c in t.checks],
+                "measured": {},
                 "solves": t.solves,
                 "final_values": {k: f"{v:.6g}{self.units.get(k, '')}" for k, v in t.values.items()},
                 "iterations": [
@@ -486,6 +646,10 @@ def run_project(
     non_graphical = settings.aedt.non_graphical if graphical is None else not graphical
     ctx = RunContext.named(settings.projects.dir, f"{src.stem}_tuned")
     result = ProjectRunResult(q, ctx, design=d.name, units=units, start=dict(start))
+    result.roles = {t.name: "frequency" if t.frequency else "shape" for t in ranges}
+    result.ranges = {t.name: (t.lo, t.hi) for t in ranges}
+    result.versions = _versions(install, backend)
+    result.command = project_command_line(q)
     with ctx, working_dir(ctx.out_dir):
         shutil.copy2(src, ctx.project_path)
         log.info("run %s: tuning %s (design %s) on a copy; the original is not changed", ctx.name, src, d.name)
@@ -507,6 +671,7 @@ def run_project(
             )
             result.setup = setup
             result.tune = tuner.run(_stoppable(solver, stop), start)
+            result.tune.checks = tuner.checks(result.tune)
             result.response = result.tune.response
             result.port = solver.port
             log.info("tuning: %s", result.tune.message)
@@ -515,9 +680,13 @@ def run_project(
         if r is not None:
             title = f"{src.stem} ({d.name}), {q.f0_ghz:g} GHz (tuned)"
             result.files.append(save_s11_plot(r, q.f0_ghz, ctx.out_dir / "s11.png", title))
+            result.files.append(save_response_csv(r, ctx.out_dir / "s11.csv"))
         result.files.append(ctx.project_path)
         summary_path = ctx.out_dir / "result.json"
         result.files.append(summary_path)
-        summary_path.write_text(json.dumps(result.summary(), indent=2), encoding="utf-8")
+        summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
+        if r is not None:
+            _write_report(ctx.out_dir, result.files)
+            summary_path.write_text(json.dumps(result.summary(), indent=2, ensure_ascii=False), encoding="utf-8")
         log.info("run finished in %.0f s", ctx.elapsed_s)
     return result

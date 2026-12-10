@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 from antenna_studio.solver.base import Solver
 
 if TYPE_CHECKING:
+    from antenna_studio.tuning.checks import Check
     from antenna_studio.tuning.resonance import TuneResult
 
 
@@ -18,3 +19,6 @@ class Tuner(Protocol):
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         """Solve and adjust ``start`` until the targets are met or the solves run out."""
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        """The targets as judged on ``result``'s final solve, one :class:`Check` per requirement."""

@@ -8,6 +8,7 @@ antenna-studio build ...     draw the antenna in HFSS
 antenna-studio solve ...     draw and solve once
 antenna-studio tune ...      draw, then iterate solves until the antenna meets its targets
 antenna-studio tune-project  tune the variables of your own HFSS project (on a copy)
+antenna-studio report DIR    write a run folder's design report again (HTML and Markdown)
 """
 
 from __future__ import annotations
@@ -422,6 +423,23 @@ def tune_project_cmd(
             typer.echo(f"  {k:<14} {summary['start_values'][k]} -> {v}")
     typer.echo(f"  tuned copy     {summary['project']}")
     typer.echo(f"  results        {result.ctx.out_dir}")
+
+
+@app.command("report")
+def report_cmd(
+    run_dir: Annotated[Path, typer.Argument(help="a run folder (it holds result.json)")],
+) -> None:
+    """Write the design report of a run folder again, from its result.json and s11.csv."""
+    from antenna_studio.reporting import write_report
+
+    if not (run_dir / "result.json").is_file():
+        raise _fail(f"{run_dir} is not a run folder: it has no result.json")
+    try:
+        files = write_report(run_dir)
+    except (KeyError, ValueError) as e:
+        raise _fail(f"the run data in {run_dir} could not be read ({e}); it may predate design reports") from None
+    for f in files[:2]:
+        typer.echo(f"  {f}")
 
 
 def _pkg_version(name: str) -> str | None:

@@ -17,6 +17,7 @@ import numpy as np
 
 from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_most, freq_check, num
 from antenna_studio.tuning.polarisation import axial_ratio_db
 from antenna_studio.tuning.resonance import Iteration, TuneResult
 
@@ -36,6 +37,18 @@ class HornTuner:
     @property
     def knobs(self) -> list[str]:
         return list(self.vars)
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        if not result.iterations:
+            return []
+        it, f0, gt = result.iterations[-1], self.f0_ghz, self.gain_db
+        g = it.metric
+        gain = (
+            Check("Peak gain", f"{gt:g} ± {self.gain_tol:g} dBi", "not measured", None)
+            if g is None
+            else Check("Peak gain", f"{gt:g} ± {self.gain_tol:g} dBi", f"{num(g)} dBi", abs(g - gt) <= self.gain_tol)
+        )
+        return [gain, at_most(f"S11 at {f0:g} GHz", it.s11_f0_db, self.target_db)]
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         f0, gt = self.f0_ghz, self.gain_db
@@ -115,6 +128,18 @@ class HelixTuner:
     @property
     def knobs(self) -> list[str]:
         return [self.scale_var, self.gap_var, self.pitch_var]
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        if not result.iterations:
+            return []
+        it, f0, r = result.iterations[-1], self.f0_ghz, result.response
+        near = (r.f_ghz >= 0.95 * f0) & (r.f_ghz <= 1.05 * f0)
+        s_near = float(np.min(r.s11_db[near])) if near.any() else r.s11_at(f0)
+        return [
+            freq_check("S11 minimum", it.f_res_ghz, f0, self.freq_tol),
+            at_most(f"Best S11 within ±5 % of {f0:g} GHz", s_near, self.target_db),
+            at_most(f"Axial ratio at {f0:g} GHz (boresight)", it.axial_ratio_db, self.ar_db),
+        ]
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         f0 = self.f0_ghz

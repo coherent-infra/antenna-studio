@@ -26,6 +26,7 @@ import numpy as np
 from antenna_studio.core.errors import SolverError
 from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_least, at_most
 from antenna_studio.tuning.resonance import Iteration, TuneResult
 
 log = logging.getLogger(__name__)
@@ -120,6 +121,22 @@ class ShapeTuner:
             and m.coverage_pct >= self.coverage_pct
             and m.worst_db <= self.worst_db
         )
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        f0 = self.f0_ghz
+        hi = self.band_factor * f0
+        m = band_metrics(result.response, f0, self.band_factor, self.good_db)
+        edge_limit = f0 * (1 + self.freq_tol)
+        edge = (
+            Check("Lower −10 dB edge", f"≤ {edge_limit:.4g} GHz", "no band reaches the target band", False)
+            if m.f_low is None
+            else Check("Lower −10 dB edge", f"≤ {edge_limit:.4g} GHz", f"{m.f_low:.4f} GHz", m.f_low <= edge_limit)
+        )
+        return [
+            edge,
+            at_least(f"Share of {f0:g}–{hi:g} GHz below −10 dB", m.coverage_pct, self.coverage_pct, "%"),
+            at_most(f"Worst S11 in {f0:g}–{hi:g} GHz", m.worst_db, self.worst_db),
+        ]
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         f0 = self.f0_ghz

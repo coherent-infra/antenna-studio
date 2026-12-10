@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -322,3 +323,71 @@ def test_runs_report_their_verification(fake_aedt: dict[str, Any], tmp_path: Pat
     }
     log = (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
     assert "vivaldi has not been verified in a real HFSS solve yet" in log
+
+
+# ------------------------------------------------------------------ design reports
+SECTIONS = ["Summary", "Design inputs", "Geometry", "Performance", "Tuning record", "Verification and limits",
+            "Run record"]  # fmt: skip
+
+
+def test_tune_run_writes_a_complete_report(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+    settings = load_settings(None, projects={"dir": tmp_path})
+    res = workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="tune")
+    out = res.ctx.out_dir
+    html = (out / "report.html").read_text(encoding="utf-8")
+    md = (out / "report.md").read_text(encoding="utf-8")
+    for n, name in enumerate(SECTIONS, 1):
+        assert f'<span class="n">{n}</span>{name}</h2>' in html
+        assert f"## {n} {name}" in md
+    assert "Targets met" in html and "HFSS-verified variant" in html
+    assert html.count("data:image/png;base64,") == 4  # geometry, S11, impedance, tuning
+    assert "Figure 4. Tuning progress" in html and "](figures/tuning.png)" in md
+    for f in ("geometry", "s11", "impedance", "tuning"):
+        assert (out / "figures" / f"{f}.png").stat().st_size > 5000
+    summary = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    checks = summary["tuning"]["checks"]
+    assert [c["name"] for c in checks] == ["Resonance", "S11 at resonance"] and all(c["passed"] for c in checks)
+    assert html.count(">PASS<") == 2 and ">FAIL<" not in html
+    assert summary["command"] == "antenna-studio tune patch --f0 2.4GHz --substrate FR4 --h 1.6mm"
+    assert "Student Student" not in html and "2025 R2 Student" in html
+    assert "50\u00a0Ω microstrip width" in html  # typography applied to model descriptions
+    # Poppins embedded (the report works offline), no internal tags, justified text
+    assert "font-family: 'Poppins'" in html and "data:font/woff2;base64," in html
+    assert "docs/reports.md" not in html and "docs/reports.md" not in md
+    assert "text-align: justify" in html
+    # the tuned parameters lead section 5; every solve is listed, collapsed
+    tuned = md.split("### Tuned parameters")[1].split("###")[0]
+    assert "| patch_L | patch length (sets resonance) |" in tuned and "| inset_y |" in tuned
+    assert "| sub_h |" not in tuned  # only what was tuned
+    assert "<summary>All 2 solves</summary>" in html
+    # a number never splits from its unit
+    assert re.search(r"\d (GHz|MHz|dB|%|Ω|mm)\b", html.split("<body>")[1]) is None
+    # Markdown tables have as many cells in every row as in the header
+    geometry = md.split("## 3 Geometry")[1].split("## 4")[0]
+    table = [ln for ln in geometry.splitlines() if ln.startswith("|")]
+    assert len(table) == 2 + 7 and all(ln.endswith("|") for ln in table)
+    assert len({ln.count("|") for ln in table}) == 1
+    # the csv holds the final solve
+    rows = (out / "s11.csv").read_text(encoding="utf-8").splitlines()
+    assert rows[0] == "f_ghz,s11_db,re_zin_ohm,im_zin_ohm" and len(rows) > 100
+
+
+def test_solve_run_report_says_not_tuned_and_report_command_rewrites_it(
+    fake_aedt: dict[str, Any], tmp_path: Path
+) -> None:
+    from typer.testing import CliRunner
+
+    from antenna_studio.cli.main import app
+
+    settings = load_settings(None, projects={"dir": tmp_path})
+    res = workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="solve")
+    out = res.ctx.out_dir
+    html = (out / "report.html").read_text(encoding="utf-8")
+    assert "Not tuned" in html and "No requirements: this run was not tuned." in html
+    assert "Solved once at the synthesized dimensions" in html
+    (out / "report.html").unlink()
+    ok = CliRunner().invoke(app, ["report", str(out)])
+    assert ok.exit_code == 0, ok.output
+    assert (out / "report.html").read_text(encoding="utf-8") == html
+    bad = CliRunner().invoke(app, ["report", str(tmp_path)])
+    assert bad.exit_code == 1 and "not a run folder" in bad.output

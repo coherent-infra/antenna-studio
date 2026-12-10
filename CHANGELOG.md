@@ -71,6 +71,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   board (the original inset-fed design gave two unmatched modes); parameter `bw_pct` sets the band.
   A two-resonance tuner finds the modes from input-resistance peaks and places them by Newton
   steps on measured sensitivities, refined by Broyden updates. Not yet meeting its band in HFSS.
+- Design reports: every `solve`, `tune` and `tune-project` run writes `report.html` (self-contained)
+  and `report.md` with a fixed structure (summary and requirements, inputs, geometry, performance,
+  tuning record, verification and limits, run record; see docs/reports.md), figures, and
+  `s11.csv`. `antenna-studio report <run folder>` writes a report again from the folder's data.
+- The Poppins typeface (SIL Open Font License) is bundled and used in reports and figures.
+- Every tuner states its requirements as data (`checks()`), shown as the report's requirements
+  table and stored in `result.json`.
 
 ### Changed
 - Patch array synthesis: a corporate feed whose 50 ohm element branches are whole

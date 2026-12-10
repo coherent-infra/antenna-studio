@@ -140,6 +140,14 @@ finds nothing better, and restores the best state at the end.
 modes are found as peaks of the input resistance and placed by Newton steps in log space, starting
 from sensitivities measured in HFSS and refined by Broyden updates during the tune.
 
+`reporting/` writes each run's design report from its folder alone (`result.json`, `s11.csv`),
+so a report can be rewritten without HFSS. `data.py` turns the run into a view in which every
+value is already formatted, the HTML and Markdown templates only lay it out, and `figures.py`
+draws in one style. The requirements table is the tuner's own judgement: every tuner has a
+`checks(result)` that restates its success rule on the final solve (`tuning/checks.py`), and the
+test suite asserts on every tuner run that the checks and the verdict agree. The structure and
+style rules are in [reports.md](reports.md).
+
 `jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
 back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`
 or `cancelled`. Jobs run one at a time. Cancel is checked before each solve, so AEDT closes

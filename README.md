@@ -113,7 +113,11 @@ frequency); a plain `name` is a shape or match variable, searched step by step. 
 `=lo:hi` in the variable's own unit (default: start value +/-30%).
 
 Each run gets its own folder under `projects.dir` with the AEDT project, `run.log`,
-`result.json` (inputs, every tuning step, final dimensions and performance) and `s11.png`.
+`result.json` (inputs, every tuning step, requirements, final dimensions and performance),
+`s11.csv` and a design report, `report.html` and `report.md`: summary and requirements, inputs,
+geometry, performance, the tuning record, verification status and how to repeat the run. The
+report's structure is fixed and documented in [docs/reports.md](docs/reports.md);
+`antenna-studio report <run folder>` writes it again from the folder's data.
 
 **Python**
 
@@ -173,6 +177,7 @@ src/antenna_studio/
   materials/     substrate and waveguide catalogues
   tuning/        tuners: resonance and match, wideband, notch, multi-port, aperture, your own project
   jobs/          background runs in a worker process, with events and cancel
+  reporting/     design reports (HTML and Markdown) from a run folder
   solver/        solver interface; aedt/: discovery, PyAEDT adapter, session, drawing, solving
   workflows.py   build / solve / tune / tune-project runs with their own folder, log and results
   config/        settings (TOML + environment) and per-OS folders
@@ -181,7 +186,7 @@ tests/           unit tests (no solver needed) and reference data
 docs/            architecture, roadmap, per-antenna theory
 ```
 
-Planned packages (`reporting`, `custom`, `assistant`) are described in
+Planned packages (`custom`, `assistant`) are described in
 [docs/architecture.md](docs/architecture.md) and added as they are built.
 
 ---

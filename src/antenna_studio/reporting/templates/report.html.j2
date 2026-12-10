@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.title }} — design report</title>
+<style>
+{{ font_faces | safe }}
+  :root {
+    --ink: #1f2933; --muted: #5f6b76; --rule: #dfe3e7; --rule-strong: #c5ccd3; --soft: #f5f7f9;
+    --accent: #1d5c8c; --pass: #2e7d32; --pass-bg: #e8f3e9; --fail: #b3261e; --fail-bg: #fbe9e7;
+    --warn: #8a5a00; --info-bg: #eef1f4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff;
+         font: 400 13.5px/1.65 "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 44px 36px 64px; }
+  p, li, figcaption, .summary { text-align: justify; hyphens: auto; }
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 6px; }
+  .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 10.5px; font-weight: 500; color: var(--muted); margin: 0 0 6px; text-align: left; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 12px; font-weight: 600; letter-spacing: -.01em; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 12px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+  .meta li { text-align: left; } .meta b { color: var(--ink); font-weight: 500; }
+  .badges { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 11.5px; font-weight: 500; padding: 3px 12px; border-radius: 999px; }
+  .met, .verified { color: var(--pass); background: var(--pass-bg); }
+  .not_met { color: var(--fail); background: var(--fail-bg); }
+  .not_tuned { color: var(--muted); background: var(--info-bg); }
+  .unverified { color: var(--warn); background: #fdf3e1; }
+  h2 { font-size: 16.5px; margin: 38px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); font-weight: 600; }
+  h2 .n { color: var(--accent); margin-right: 12px; }
+  h3 { font-size: 13.5px; margin: 20px 0 6px; font-weight: 600; }
+  p { margin: 8px 0; }
+  .summary p { margin: 4px 0; }
+  .wide { overflow-x: auto; margin: 12px 0 8px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px;
+          border: 1px solid var(--rule); border-radius: 8px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 500; font-size: 11.5px; color: var(--muted); background: var(--soft);
+       padding: 9px 14px; border-bottom: 1px solid var(--rule-strong); white-space: nowrap; }
+  th:first-child { border-top-left-radius: 8px; } th:last-child { border-top-right-radius: 8px; }
+  td { padding: 8px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.r, th.r { text-align: right; white-space: nowrap; }
+  table.kv td:first-child { width: 34%; color: var(--muted); }
+  td.result span { display: inline-block; min-width: 44px; text-align: center; font-size: 11px; font-weight: 600;
+                   letter-spacing: .04em; padding: 1px 8px; border-radius: 999px; }
+  td.PASS span { color: var(--pass); background: var(--pass-bg); }
+  td.FAIL span { color: var(--fail); background: var(--fail-bg); }
+  td.INFO span { color: var(--muted); background: var(--info-bg); }
+  td strong { font-weight: 600; color: var(--accent); }
+  figure { margin: 18px 0 10px; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .note { font-size: 12px; color: var(--muted); }
+  details { margin: 14px 0 6px; border: 1px solid var(--rule); border-radius: 8px; padding: 0 14px; }
+  details[open] { padding-bottom: 6px; }
+  summary { cursor: pointer; padding: 10px 0; font-weight: 500; font-size: 12.5px; text-align: left; }
+  details .wide { margin-top: 0; }
+  ul { margin: 6px 0; padding-left: 20px; } li { margin: 4px 0; }
+  pre { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12px; background: var(--soft);
+        border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; overflow-x: auto; white-space: pre-wrap; }
+  footer { margin-top: 44px; border-top: 1px solid var(--rule); padding-top: 10px; font-size: 11px; color: var(--muted); }
+  @media print {
+    main { max-width: none; padding: 0; } body { font-size: 10.5pt; }
+    h2 { break-after: avoid; } figure, table { break-inside: avoid; }
+    details { border: 0; padding: 0; } details > summary { display: none; }
+  }
+</style>
+</head>
+{% macro table(t, cls="") %}
+<div class="wide"><table{% if cls %} class="{{ cls }}"{% endif %}>
+<thead><tr>{% for h in t.header %}<th{% if t.align and t.align[loop.index0] == "r" %} class="r"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in t.rows %}
+{% set i = loop.index0 %}
+<tr>{% for c in row %}{% set j = loop.index0 %}<td class="{{ 'r' if t.align and t.align[j] == 'r' else '' }}{% if t.header[j] == 'Result' %} result {{ c }}{% endif %}">{% if t.header[j] == 'Result' %}<span>{{ c }}</span>{% elif t.strong(i, j) %}<strong>{{ c }}</strong>{% else %}{{ c }}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% endmacro %}
+{% macro fig(key) %}
+{% if key in r.figures %}
+<figure><img src="{{ images[key] }}" alt="{{ r.figures[key].caption }}"><figcaption>{{ r.figures[key].caption }}</figcaption></figure>
+{% endif %}
+{% endmacro %}
+<body><main>
+
+<header>
+  <p class="kicker">Antenna design report</p>
+  <h1>{{ r.title }}</h1>
+  <ul class="meta">{% for k, v in r.meta %}<li>{{ k }} <b>{{ v }}</b></li>{% endfor %}</ul>
+  <div class="badges">
+    <span class="badge {{ r.status }}">{{ r.status_text }}</span>
+    {% if r.verification %}
+    <span class="badge {{ r.verification[0] }}">{{ "HFSS-verified variant" if r.verification[0] == "verified" else "Unverified variant" }}</span>
+    {% endif %}
+  </div>
+</header>
+
+<h2><span class="n">1</span>Summary</h2>
+<div class="summary">{% for s in r.summary %}<p>{{ s }}</p>{% endfor %}</div>
+{% if r.requirements %}
+{{ table(r.requirements) }}
+{% else %}
+<p class="note">No requirements: this run was not tuned.</p>
+{% endif %}
+
+<h2><span class="n">2</span>Design inputs</h2>
+{{ table(r.inputs, "kv") }}
+
+<h2><span class="n">3</span>Geometry</h2>
+{% if r.geometry_note %}<p>{{ r.geometry_note }}</p>{% endif %}
+{{ fig("geometry") }}
+{{ table(r.dimensions) }}
+<p class="note">* tuned. Change is relative to the {{ "start" if r.kind == "project" else "synthesized" }} value.</p>
+
+<h2><span class="n">4</span>Performance</h2>
+{{ table(r.key_figures, "kv") }}
+{{ fig("s11") }}
+{{ fig("impedance") }}
+
+<h2><span class="n">5</span>Tuning record</h2>
+{% if r.solves %}
+{% if r.method %}<p>{{ r.method }}</p>{% endif %}
+{% if r.tuned %}
+<h3>Tuned parameters</h3>
+{{ table(r.tuned) }}
+<p class="note">The final values are the best state the tuner found; it was solved last, and the results in sections 1 and 4 are from that solve. An allowed range of “—” means the tuner computes the value from the measured response instead of searching a fixed range.</p>
+{% endif %}
+{{ fig("tuning") }}
+<details>
+<summary>All {{ r.solves.rows | length }} solves</summary>
+{{ table(r.solves) }}
+<p class="note">Highlighted: changed in that solve. The last row is the final state.</p>
+</details>
+{% else %}
+<p class="note">Not tuned: one solve at the synthesized dimensions.</p>
+{% endif %}
+
+<h2><span class="n">6</span>Verification and limits</h2>
+{% if r.verification %}
+<h3>HFSS verification of this antenna variant</h3>
+<p><strong>{{ "Verified" if r.verification[0] == "verified" else "Unverified" }}.</strong> {{ r.verification[1] }}</p>
+{% endif %}
+{% if r.notes %}
+<h3>Design notes</h3>
+<ul>{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+{% endif %}
+<h3>Modelling assumptions</h3>
+<ul>{% for a in r.assumptions %}<li>{{ a }}</li>{% endfor %}</ul>
+
+<h2><span class="n">7</span>Run record</h2>
+{{ table(r.files) }}
+{{ table(r.versions) }}
+{% if r.command %}
+<h3>Repeat this run</h3>
+<pre>{{ r.command }}</pre>
+{% endif %}
+
+<footer>Generated by Antenna Studio from {{ r.run_dir.name }}/result.json.</footer>
+</main></body>
+</html>

@@ -47,6 +47,7 @@ from typing import Literal
 from antenna_studio.constants import Z0_OHM
 from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_least, at_most, freq_check, info, num
 
 log = logging.getLogger(__name__)
 
@@ -145,6 +146,8 @@ class TuneResult:
     response: PortResponse
     iterations: list[Iteration] = field(default_factory=list)
     message: str = ""
+    measured: dict[str, float] = field(default_factory=dict)  # final figures not in the iterations (S21, ON state)
+    checks: list[Check] = field(default_factory=list)  # the targets as judged; filled from the tuner's checks()
 
     @property
     def solves(self) -> int:
@@ -241,6 +244,27 @@ class ResonanceTuner:
             return 100.0 * (band[1] - band[0]) / centre
         read = getattr(solver, "peak_gain_db", None)
         return read() if callable(read) else None
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        if not result.iterations:
+            return []
+        it, f0 = result.iterations[-1], self.f0_ghz
+        if self.goal == "band":
+            out = [at_most(f"S11 at {f0:g} GHz", it.s11_f0_db, self.target_db)]
+        else:
+            name = "Band centre (−10 dB)" if self.goal == "centre" else "Resonance"
+            out = [
+                freq_check(name, it.f_steer_ghz, f0, self.freq_tol),
+                at_most("S11 at resonance", it.s11_min_db, self.target_db),
+            ]
+        ref = self.refine
+        if ref is not None:
+            label = "Bandwidth (−10 dB)" if ref.metric == "bandwidth" else "Peak gain"
+            if ref.target is not None:
+                out.append(at_least(label, it.metric, ref.target, ref.unit))
+            elif it.metric is not None:
+                out.append(info(label, f"{num(it.metric)} {ref.unit}", "maximised"))
+        return out
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         values = dict(start)

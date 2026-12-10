@@ -22,6 +22,7 @@ import numpy as np
 
 from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_least, at_most, freq_check, info, ohms
 from antenna_studio.tuning.resonance import Iteration, ResonanceTuner, TuneResult
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,12 @@ class IsolatedPairTuner:
     def target_db(self) -> float:
         return self.inner.target_db
 
+    def checks(self, result: TuneResult) -> list[Check]:
+        out = self.inner.checks(result)
+        worst = result.measured.get("s21_worst_db")
+        out.append(at_most(f"Port coupling S21 within ±{100 * self.band:.0f} % of f0", worst, self.isolation_db))
+        return out
+
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         res = self.inner.run(solver, start)
         read = getattr(solver, "coupling_db", None)
@@ -58,7 +65,7 @@ class IsolatedPairTuner:
         ok = res.success and worst <= self.isolation_db
         log.info("port coupling: worst S21 within +/-%.0f%% of f0 is %.1f dB", 100 * self.band, worst)
         msg = f"{res.message}; worst S21 near f0 {worst:.1f} dB (target {self.isolation_db:g} dB)"
-        return TuneResult(ok, res.values, res.response, res.iterations, msg)
+        return TuneResult(ok, res.values, res.response, res.iterations, msg, measured={"s21_worst_db": worst})
 
 
 def transfer_efficiency(z: complex, zl: complex) -> float:
@@ -81,6 +88,17 @@ class ConjugateTuner:
     @property
     def knobs(self) -> list[str]:
         return [self.length_var, self.inset_var]
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        if not result.iterations:
+            return []
+        it = result.iterations[-1]
+        eta = None if it.metric is None else 100 * it.metric
+        out = [at_least("Power transfer to the rectifier", eta, 100 * self.eta_target, "%")]
+        if it.zin_ohm is not None:
+            target = f"{ohms(self.load_ohm.conjugate())} (conjugate of the rectifier)"
+            out.append(info(f"Input impedance at {self.f0_ghz:g} GHz", ohms(it.zin_ohm), target))
+        return out
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         f0, zl = self.f0_ghz, self.load_ohm
@@ -207,6 +225,17 @@ class SwitchedTuner:
                  f_t, s)  # fmt: skip
         return f, s
 
+    def checks(self, result: TuneResult) -> list[Check]:
+        m, f0, f_on = result.measured, self.off.f0_ghz, self.f_on_ghz
+        if not {"f_off_ghz", "s11_off_db", "f_on_ghz", "s11_on_db"} <= m.keys():
+            return []
+        return [
+            freq_check("Resonance, switch OFF", m["f_off_ghz"], f0, self.freq_tol),
+            at_most("S11 at resonance, switch OFF", m["s11_off_db"], self.target_db),
+            freq_check("Resonance, switch ON", m["f_on_ghz"], f_on, self.freq_tol),
+            at_most("S11 at resonance, switch ON", m["s11_on_db"], self.target_db),
+        ]
+
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         f0, f_on = self.off.f0_ghz, self.f_on_ghz
         values = dict(start)
@@ -248,15 +277,16 @@ class SwitchedTuner:
             self._state(solver, on=False)  # the extension also loads the OFF state through the switch
             r_off = solver.solve()
             f_off_m, s_off = self._record(values, r_off, f0, f"round {rnd}, switch OFF check")
+            final = {"f_off_ghz": f_off_m, "s11_off_db": s_off, "f_on_ghz": f_on_m, "s11_on_db": s_on}
             off_ok = abs(f_off_m - f0) / f0 <= self.freq_tol and s_off <= self.target_db
             on_ok = abs(f_on_m - f_on) / f_on <= self.freq_tol and s_on <= self.target_db
             if off_ok and on_ok:
                 msg = (f"both states on target after {len(self._log)} solve(s): OFF {f_off_m:.4f} GHz "
                        f"({s_off:.1f} dB), ON {f_on_m:.4f} GHz ({s_on:.1f} dB)")  # fmt: skip
-                return TuneResult(True, values, r_off, self._log, msg)
+                return TuneResult(True, values, r_off, self._log, msg, measured=final)
             if off_ok and abs(f_on_m - f_on) / f_on <= self.freq_tol:
                 break  # frequencies are right; the ON match is not a tuning knob here
         assert r_off is not None
         msg = (f"targets not met: OFF {f_off_m:.4f} GHz ({s_off:.1f} dB, target {f0:g}), "
                f"ON {f_on_m:.4f} GHz ({s_on:.1f} dB, target {f_on:g})")  # fmt: skip
-        return TuneResult(False, values, r_off, self._log, msg)
+        return TuneResult(False, values, r_off, self._log, msg, measured=final)

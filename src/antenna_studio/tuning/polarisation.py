@@ -36,6 +36,7 @@ from antenna_studio.constants import C_MM_GHZ, Z0_OHM
 from antenna_studio.core.results import PortResponse
 from antenna_studio.core.transmission_lines import deembed, eps_eff_ms, microstrip_width_mm, microstrip_z_ohm
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_most
 from antenna_studio.tuning.resonance import Iteration, TuneResult
 
 log = logging.getLogger(__name__)
@@ -201,6 +202,15 @@ class CpTuner:
             return None
         f, ex, ey = (np.asarray(a) for a in data)
         return ArCurve(f, axial_ratio_db(ex, ey), ex, ey)
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        if not result.iterations:
+            return []
+        it, f0 = result.iterations[-1], self.f0_ghz
+        return [
+            at_most(f"S11 at {f0:g} GHz", it.s11_f0_db, self.target_db),
+            at_most(f"Axial ratio at {f0:g} GHz (boresight)", it.axial_ratio_db, self.ar_target_db),
+        ]
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         values = dict(start)

@@ -8,6 +8,7 @@ nav:
   - Architecture: architecture.md
   - Roadmap: roadmap.md
   - HFSS verification: verification.md
+  - Design reports: reports.md
   - Antennas: antennas/index.md
   - Developer guide: dev/index.md
 plugins:

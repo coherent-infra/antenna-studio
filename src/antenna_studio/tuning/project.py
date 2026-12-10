@@ -24,6 +24,7 @@ import numpy as np
 from antenna_studio.core.errors import SolverError
 from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_least, at_most, freq_check, info, num
 from antenna_studio.tuning.resonance import Iteration, TuneResult
 
 log = logging.getLogger(__name__)
@@ -104,6 +105,23 @@ class ProjectTuner:
             moved |= abs(new - values[v.name]) > 1e-9 * max(1.0, abs(new))
             values[v.name] = new
         return moved
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        r, f0, t = result.response, self.f0_ghz, self.target_db
+        if self.band is None:
+            k = r.dip_near(f0)
+            return [
+                freq_check("S11 dip", r.dip_freq(k), f0, self.freq_tol),
+                at_most(f"S11 at {f0:g} GHz", r.s11_at(f0), t),
+            ]
+        lo, hi = self.band
+        inside = (r.f_ghz >= lo) & (r.f_ghz <= hi)
+        cov = 100.0 * float(np.mean(r.s11_db[inside] <= t)) if inside.any() else 0.0
+        worst = float(np.max(r.s11_db[inside])) if inside.any() else r.s11_at(f0)
+        return [
+            at_least(f"Share of {lo:.4g}–{hi:.4g} GHz below {num(t, 0)} dB", cov, self.coverage_pct, "%"),
+            info(f"Worst S11 in {lo:.4g}–{hi:.4g} GHz", f"{num(worst)} dB"),
+        ]
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         values = {k: float(start[k]) for k in self.knobs}

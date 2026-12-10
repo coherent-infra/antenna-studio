@@ -18,6 +18,7 @@ import numpy as np
 
 from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_least, at_most, freq_check
 from antenna_studio.tuning.resonance import Iteration, TuneResult
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,17 @@ class NotchTuner:
     @property
     def knobs(self) -> list[str]:
         return [self.length_var]
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        f0, r = self.f0_ghz, result.response
+        fp, sp = notch_peak(r, f0)
+        out = [
+            freq_check("Notch", fp, f0, self.freq_tol),
+            at_least("S11 at the notch", sp, self.notch_db, "dB"),
+        ]
+        for k in self.shoulders:
+            out.append(at_most(f"S11 at {k * f0:.3g} GHz (band around the notch)", r.s11_at(k * f0), self.target_db))
+        return out
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         f0 = self.f0_ghz

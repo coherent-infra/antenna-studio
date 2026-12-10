@@ -31,3 +31,34 @@ def sketch_antenna(monkeypatch: pytest.MonkeyPatch) -> object:
     d = SketchAntenna()
     monkeypatch.setitem(registry._load(), d.key, d)
     return d
+
+
+@pytest.fixture(autouse=True)
+def _checks_agree_with_the_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every tuner run in any test also checks that the tuner's ``checks()`` agree with its verdict:
+    a success has no failed check, and a failure has at least one failed or unmeasured check."""
+    from antenna_studio.tuning import aperture, dual, multi, notch, polarisation, project, resonance, slot, wideband
+
+    classes = [
+        resonance.ResonanceTuner, slot.SlotTuner, polarisation.CpTuner, wideband.ShapeTuner, notch.NotchTuner,
+        project.ProjectTuner, dual.DualResonanceTuner, aperture.HornTuner, aperture.HelixTuner,
+        multi.IsolatedPairTuner, multi.ConjugateTuner, multi.SwitchedTuner,
+    ]  # fmt: skip
+    for cls in classes:
+        original = cls.__dict__.get("run")
+        if original is None:  # inherited: the parent's wrapper covers it
+            continue
+
+        def wrapped(self: object, *args: object, _original: object = original, **kwargs: object) -> object:
+            res = _original(self, *args, **kwargs)  # type: ignore[operator]
+            checks = self.checks(res)  # type: ignore[attr-defined]
+            states = [c.passed for c in checks]
+            if res.success:
+                assert False not in states, f"{type(self).__name__} succeeded but a check failed: {checks}"
+            elif states:
+                assert False in states or None in states, (
+                    f"{type(self).__name__} failed but every check passed: {checks}"
+                )
+            return res
+
+        monkeypatch.setattr(cls, "run", wrapped)

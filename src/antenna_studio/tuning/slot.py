@@ -38,6 +38,7 @@ from antenna_studio.core.transmission_lines import (
     open_end_ext,
 )
 from antenna_studio.solver.base import Solver
+from antenna_studio.tuning.checks import Check, at_most, freq_check
 from antenna_studio.tuning.resonance import Iteration, TuneResult
 
 log = logging.getLogger(__name__)
@@ -113,6 +114,15 @@ class SlotTuner:
         t_len = values[self.xfmr_len_var]
         z = deembed(r.zin, r.f_ghz, self.feed_len_mm - t_len, self.line(Z0_OHM).eps_eff)
         return np.asarray(deembed(z, r.f_ghz, t_len, t.eps_eff, t.z))
+
+    def checks(self, result: TuneResult) -> list[Check]:
+        if not result.iterations:
+            return []
+        it = result.iterations[-1]
+        return [
+            freq_check("Resonance", it.f_steer_ghz, self.f0_ghz, self.freq_tol),
+            at_most("S11 at resonance", it.s11_min_db, self.target_db),
+        ]
 
     def run(self, solver: Solver, start: Mapping[str, float]) -> TuneResult:
         values = dict(start)
