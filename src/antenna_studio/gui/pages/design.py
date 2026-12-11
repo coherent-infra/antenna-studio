@@ -30,6 +30,7 @@ from antenna_studio.config.settings import load_settings
 from antenna_studio.core import registry
 from antenna_studio.core.antenna import AntennaDefinition, SubstrateUse
 from antenna_studio.core.errors import AntennaStudioError
+from antenna_studio.core.models import quantity_row
 from antenna_studio.gui.run_panel import RunPanel
 from antenna_studio.gui.widgets import Badge, Card, FitImage, JobBridge, field, fill, label, page_header, row, table
 from antenna_studio.jobs import Job
@@ -337,17 +338,6 @@ class DesignPage(QWidget):
             return
         title = f"{mode.capitalize()} running"
         self.run.start(self.target, req, load_settings(), mode, title=title, label=f"{self.definition.label} {mode}")
-
-
-_UNITS = {"_mm": "mm", "_ohm": "Ω", "_ghz": "GHz", "_dbi": "dBi", "_db": "dB", "_deg": "°", "_pct": "%", "_pf": "pF"}
-
-
-def quantity_row(key: str, value: float) -> list[str]:
-    """A synthesis quantity as (name, value with its unit): ``R_edge_ohm`` -> (``R_edge``, ``306.8 Ω``)."""
-    for suffix, unit in _UNITS.items():
-        if key.endswith(suffix):
-            return [key.removesuffix(suffix), f"{value:.4g} {unit}".replace("-", "−")]
-    return [key, f"{value:.4g}".replace("-", "−")]
 
 
 __all__ = ["DesignPage", "quantity_row"]

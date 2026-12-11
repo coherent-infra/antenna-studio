@@ -1,0 +1,24 @@
+/* Antenna Studio's look: Poppins (served from this site) and the desktop app's blue. */
+@font-face { font-family: "Poppins"; font-weight: 400; font-display: swap; src: url("../fonts/poppins-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 500; font-display: swap; src: url("../fonts/poppins-latin-500.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url("../fonts/poppins-latin-600.woff2") format("woff2"); }
+
+:root {
+  --md-text-font: "Poppins";
+  --md-primary-fg-color: #1d5c8c;
+  --md-primary-fg-color--light: #2a74ab;
+  --md-primary-fg-color--dark: #174a71;
+  --md-accent-fg-color: #2a74ab;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #174a71;
+  --md-typeset-a-color: #7fb3dc;
+}
+.md-typeset { font-size: 0.78rem; }
+.md-typeset h1 { font-weight: 600; color: var(--md-default-fg-color); }
+.md-typeset h2 { font-weight: 600; }
+.md-typeset p { text-align: justify; }
+.md-typeset table:not([class]) { font-size: 0.72rem; }
+.md-typeset table:not([class]) th { font-weight: 600; }
+/* antenna drawings: a readable size, not the full column */
+.md-typeset img.drawing { max-width: 520px; width: 100%; display: block; margin: 0.6em 0; background: #fff; border-radius: 4px; }

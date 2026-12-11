@@ -111,3 +111,14 @@ class SynthesisResult(Mapping[str, float]):
             return self.quantities[name]
         except KeyError:
             raise AttributeError(f"{self.antenna} synthesis has no value {name!r}") from None
+
+
+_UNITS = {"_mm": "mm", "_ohm": "Ω", "_ghz": "GHz", "_dbi": "dBi", "_db": "dB", "_deg": "°", "_pct": "%", "_pf": "pF"}
+
+
+def quantity_row(key: str, value: float) -> list[str]:
+    """A synthesis quantity as (name, value with its unit): ``R_edge_ohm`` -> (``R_edge``, ``306.8 Ω``)."""
+    for suffix, unit in _UNITS.items():
+        if key.endswith(suffix):
+            return [key.removesuffix(suffix), f"{value:.4g} {unit}".replace("-", "−")]
+    return [key, f"{value:.4g}".replace("-", "−")]

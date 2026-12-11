@@ -12,7 +12,7 @@
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-555555)](#requirements)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-[Install](#install) · [Quick start](#quick-start) · [Antenna types](#antenna-types) · [Design reports](#design-reports) · [AI assistant](#ai-design-assistant-optional) · [Documentation](https://github.com/coherent-infra/antenna-studio/tree/main/docs) · [Roadmap](https://github.com/coherent-infra/antenna-studio/blob/main/docs/roadmap.md)
+[Install](#install) · [Quick start](#quick-start) · [Antenna types](#antenna-types) · [Design reports](#design-reports) · [AI assistant](#ai-design-assistant-optional) · [Documentation](https://coherent-infra.github.io/antenna-studio/) · [Roadmap](https://github.com/coherent-infra/antenna-studio/blob/main/docs/roadmap.md)
 
 <img src="https://raw.githubusercontent.com/coherent-infra/antenna-studio/main/docs/images/app-design.png" alt="The Antenna Studio desktop app: a 2.45 GHz patch on FR4, tuned in HFSS until it met its targets in three solves" width="900">
 

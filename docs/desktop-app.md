@@ -1,0 +1,63 @@
+# Desktop app
+
+```bash
+pip install "antenna-studio[gui]"
+antenna-studio gui
+```
+
+The app has six pages, listed on the left. Runs started from it work exactly like the command
+line: each gets its own folder, log, results and report.
+
+## Design
+
+![Design page after a tune: targets met in 3 solves](images/app-design.png)
+
+Choose an antenna, its design frequency, the board and any extra parameters. The starting
+dimensions and a drawing of the geometry update as you type; the badge under the inputs says
+whether that antenna has been [confirmed in HFSS](verification.md).
+
+- **Build** draws the model in HFSS. **Solve** draws and solves it once. **Tune** solves and
+  adjusts it until it meets its targets.
+- Runs go in the background, with a live log and the current solve. **Cancel** stops a run
+  cleanly.
+- When a run ends, the result line gives S11, the −10 dB band and the number of solves, and
+  **Open report** and **Open folder** open its results.
+
+## Tune project
+
+Open your own `.aedt` file. The page lists its designs, setups, ports and variables; tick the
+variables to tune, mark which one sets the resonance, and set the target frequency or band.
+Antenna Studio tunes a copy: the original file is never changed.
+
+## Custom
+
+![Custom page: a specification checked and previewed as you type](images/app-custom.png)
+
+Edit a [custom antenna specification](custom.md). It is checked and drawn as you type, and the
+table lists the variables that will be tuned, with their roles and ranges. **New**, **Open**,
+**Save** and **Save as** work on JSON files; **Build**, **Solve** and **Tune** run the
+specification in HFSS.
+
+## Assistant
+
+![Assistant page: the agreed design becomes a checked specification (example conversation)](images/app-assistant.png)
+
+Talk through a design with an AI model (see [AI design assistant](assistant.md)). Choose the
+provider and model, save a key, and describe what you need. When a reply holds a specification,
+Antenna Studio checks it and sends any problems back to be fixed; the panel on the right shows
+the checked specification, and **Open in Custom** opens it on the Custom page, unsaved, to
+review, save and tune.
+
+What you type is sent to the provider you chose; nothing is sent until you press Send.
+
+## Runs
+
+Every run in the projects folder, newest first: date, design, frequency, mode, result, S11 at f0
+and folder. Open a run's report or folder from here.
+
+## Settings
+
+The AEDT installations found and the one to use, whether to run AEDT without its window, the
+projects folder, whether to open the report when a run ends, and the assistant's provider and API
+key. They are saved to the same `config.toml` the command line reads (see
+[Configuration](configuration.md)).

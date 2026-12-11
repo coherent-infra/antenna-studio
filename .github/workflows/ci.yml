@@ -15,6 +15,7 @@ jobs:
       # publishing safety (private paths, personal paths, keys), lint and format
       - run: uv run pre-commit run --all-files --show-diff-on-failure
       - run: uv run mypy
+      - run: uv run mypy scripts  # the docs generator, outside the package
 
   test:
     strategy:

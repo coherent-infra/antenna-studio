@@ -2,6 +2,31 @@
 
 How to add an antenna, run AEDT integration tests and cut a release.
 
+## Documentation site
+
+The site at [coherent-infra.github.io/antenna-studio](https://coherent-infra.github.io/antenna-studio/)
+is built from `docs/` with [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) and
+published by the `Docs` workflow (`.github/workflows/docs.yml`) on every push to `main` that
+changes it. Pull requests build it in strict mode, so a broken link or anchor fails the check.
+
+Some pages come from the code, so they cannot drift from it: the command reference
+(`docs/cli.md`) and the antenna pages (`docs/antennas/`). After changing a command, an antenna,
+its synthesis docstring, its tuner or its verification record, write them again:
+
+```bash
+python scripts/gen_docs.py            # pages; drawings only where missing
+python scripts/gen_docs.py --images   # also redraw every antenna drawing
+```
+
+A test fails while a generated page is out of date. To preview the site:
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve                          # http://127.0.0.1:8000
+```
+
+One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**.
+
 ## Releasing
 
 Releases go to [PyPI](https://pypi.org/p/antenna-studio) from the `Release` workflow
