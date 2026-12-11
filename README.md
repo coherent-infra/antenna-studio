@@ -167,6 +167,7 @@ antenna-studio solve patch --f0 2.45GHz --substrate FR4 --h 1.6mm
 
 # Tune until it resonates at f0 with a good match; headless
 antenna-studio tune patch --f0 2.45GHz --substrate FR4 --h 1.6mm --no-gui
+antenna-studio open                                          # open the newest run's design in HFSS
 
 # Tune your own HFSS project (on a copy; the original is never changed)
 antenna-studio tune-project my_antenna.aedt --list          # designs, variables, setups, ports

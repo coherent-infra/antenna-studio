@@ -12,6 +12,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   frequency (Djordjevic–Sarkar model), and synthesis designs with the values at f0. Both are off
   by default, so earlier results do not change; set them per run, in `config.toml`
   (`[materials]`), or on the desktop app's Settings page. Reports and `result.json` state them.
+- Open a run's design in HFSS: `antenna-studio open` (the newest run, or a run folder), and an
+  **Open in HFSS** button on the desktop app's run panel and Runs page. AEDT starts on its own
+  with the run's saved project and solved results, ready to inspect or edit, even when the run
+  hid AEDT. A project another AEDT has open already is not opened twice.
 - The board catalogue records where its values are quoted: 1 GHz for FR4, 10 GHz for the Rogers
   laminates.
 

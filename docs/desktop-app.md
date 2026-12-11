@@ -21,7 +21,8 @@ whether that antenna has been [confirmed in HFSS](verification.md).
 - Runs go in the background, with a live log and the current solve. **Cancel** stops a run
   cleanly.
 - When a run ends, the result line gives S11, the −10 dB band and the number of solves, and
-  **Open report** and **Open folder** open its results.
+  **Open report** and **Open folder** open its results, and **Open in HFSS** opens the design in
+  the AEDT desktop, with its solved results, to look at it or edit it further.
 
 ## Tune project
 
@@ -53,7 +54,7 @@ What you type is sent to the provider you chose; nothing is sent until you press
 ## Runs
 
 Every run in the projects folder, newest first: date, design, frequency, mode, result, S11 at f0
-and folder. Open a run's report or folder from here.
+and folder. Open a run's report, its folder, or its design in HFSS (**Open in HFSS**) from here.
 
 ## Settings
 

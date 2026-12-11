@@ -102,6 +102,18 @@ see [Configuration](configuration.md)):
 | `s11.csv` | the simulated S11 |
 | `report.html`, `report.md` | the [design report](reports.md) |
 
+To look at the design in HFSS, or carry on editing it there, open the run's project in the AEDT
+desktop:
+
+```bash
+antenna-studio open              # the newest run
+antenna-studio open <run folder> # any run
+```
+
+AEDT opens on its own, with the solved results, whether or not the run showed its window. The
+desktop app has an **Open in HFSS** button for the same thing. Changes you save there stay in that
+run's project.
+
 ## Next steps
 
 - [Antennas](antennas/index.md): what each type does, how it is designed and tuned.

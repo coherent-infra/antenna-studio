@@ -9,12 +9,32 @@ from typing import Any
 
 from PySide6.QtCore import QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QPlainTextEdit, QProgressBar, QPushButton, QWidget
+from PySide6.QtWidgets import QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QWidget
 
 from antenna_studio.gui.widgets import Badge, Card, JobBridge, label, row
 from antenna_studio.jobs import Event, Job, JobState
 
 _SOLVE = re.compile(r"\bsolve (\d+)\b")
+
+
+def open_in_hfss(parent: QWidget, run_dir: Path) -> bool:
+    """Open the run's HFSS project in the AEDT desktop; explain in a dialog when it cannot."""
+    from antenna_studio.config.settings import load_settings
+    from antenna_studio.core.errors import AntennaStudioError
+    from antenna_studio.solver.aedt.launch import open_run
+
+    try:
+        opened = open_run(run_dir, load_settings())
+    except (AntennaStudioError, OSError) as e:
+        QMessageBox.warning(parent, "Open in HFSS", str(e))
+        return False
+    QMessageBox.information(
+        parent,
+        "Open in HFSS",
+        f"Opening {opened.project.name} in AEDT {opened.install.release}. The window can take a minute to "
+        "appear. Changes you save there stay in this run's project.",
+    )
+    return True
 
 
 class RunPanel(Card):
@@ -45,14 +65,17 @@ class RunPanel(Card):
         self.body.addWidget(self.result)
         self.open_report = QPushButton("Open report")
         self.open_folder = QPushButton("Open folder")
+        self.open_hfss = QPushButton("Open in HFSS")
+        self.open_hfss.setToolTip("Open the design in the AEDT desktop, to look at it and edit it")
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setObjectName("danger")
-        for b in (self.open_report, self.open_folder, self.cancel_btn):
+        for b in (self.open_report, self.open_folder, self.open_hfss, self.cancel_btn):
             b.setEnabled(False)
         self.open_report.clicked.connect(lambda: self.open("report.html"))
         self.open_folder.clicked.connect(lambda: self.open(""))
+        self.open_hfss.clicked.connect(self._open_hfss)
         self.cancel_btn.clicked.connect(self.cancel)
-        self.body.addWidget(row(self.open_report, self.open_folder, self.cancel_btn))
+        self.body.addWidget(row(self.open_report, self.open_folder, self.open_hfss, self.cancel_btn))
         bridge.job_event.connect(self._on_event)
         bridge.done.connect(self._on_done)
 
@@ -67,6 +90,7 @@ class RunPanel(Card):
         self.run_dir = None
         self.open_report.setEnabled(False)
         self.open_folder.setEnabled(False)
+        self.open_hfss.setEnabled(False)
         self.status.set(title, "running")
         self.step.setText("")
         self.progress.setRange(0, 0)
@@ -83,6 +107,10 @@ class RunPanel(Card):
     def open(self, name: str) -> None:
         if self.run_dir is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.run_dir / name if name else self.run_dir)))
+
+    def _open_hfss(self) -> None:
+        if self.run_dir is not None:
+            open_in_hfss(self, self.run_dir)
 
     def _on_event(self, ev: Event) -> None:
         if self.job is None or ev.job_id != self.job.id or ev.kind != "log":
@@ -112,6 +140,7 @@ class RunPanel(Card):
                 self.run_dir = Path(s["project"]).parent
                 self.open_folder.setEnabled(True)
                 self.open_report.setEnabled((self.run_dir / "report.html").exists())
+                self.open_hfss.setEnabled(Path(s["project"]).is_file())
         elif job.state is JobState.CANCELLED:
             self.status.set("Cancelled", "neutral")
             self.result.setText(job.error)

@@ -12,6 +12,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
 from antenna_studio.config.settings import load_settings
+from antenna_studio.gui.run_panel import open_in_hfss
 from antenna_studio.gui.widgets import Card, fill, label, page_header, row, table
 
 
@@ -78,11 +79,14 @@ class RunsPage(QWidget):
         self.report_btn = QPushButton("Open report")
         self.report_btn.setObjectName("primary")
         self.folder_btn = QPushButton("Open folder")
+        self.hfss_btn = QPushButton("Open in HFSS")
+        self.hfss_btn.setToolTip("Open the design in the AEDT desktop, to look at it and edit it")
         refresh = QPushButton("Refresh")
         self.report_btn.clicked.connect(lambda: self.open("report.html"))
         self.folder_btn.clicked.connect(lambda: self.open(""))
+        self.hfss_btn.clicked.connect(self._open_hfss)
         refresh.clicked.connect(self.refresh)
-        card.body.addWidget(row(self.report_btn, self.folder_btn, refresh))
+        card.body.addWidget(row(self.report_btn, self.folder_btn, self.hfss_btn, refresh))
         outer.addWidget(card, 1)
         self.refresh()
 
@@ -103,6 +107,7 @@ class RunsPage(QWidget):
         r = self.selected()
         self.report_btn.setEnabled(r is not None and (r.folder / "report.html").exists())
         self.folder_btn.setEnabled(r is not None)
+        self.hfss_btn.setEnabled(r is not None and any(r.folder.glob("*.aedt")))
 
     def open(self, name: str) -> None:
         r = self.selected()
@@ -110,6 +115,11 @@ class RunsPage(QWidget):
             target = r.folder / name if name else r.folder
             if target.exists():
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
+
+    def _open_hfss(self) -> None:
+        r = self.selected()
+        if r is not None:
+            open_in_hfss(self, r.folder)
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 (Qt's name); refresh whenever shown
         self.refresh()

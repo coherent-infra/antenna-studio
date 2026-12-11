@@ -27,6 +27,7 @@ $ antenna-studio [OPTIONS] COMMAND [ARGS]...
 * `solve`: Draw the antenna at its synthesized dimensions and solve it once.
 * `tune`: Draw the antenna, then solve and adjust it until it resonates at f0 with a good match.
 * `tune-project`: Tune design variables of your own HFSS project for S11 at f0 or over a band.
+* `open`: Open a run's HFSS project in the AEDT desktop, to look at the design and edit it.
 * `gui`: Open the desktop app (needs the "gui" extra).
 * `report`: Write the design report of a run folder again, from its result.json and s11.csv.
 * `doctor`: Check this machine: Python, PyAEDT, AEDT installations, disk space and running sessions.
@@ -226,6 +227,25 @@ $ antenna-studio tune-project [OPTIONS] {project}
 * `--cores <int>`: CPU cores for the solver (default: AEDT's choice)
 * `--config <path>`: config.toml to use instead of the user one
 * `--json`: machine-readable output
+* `--help`: Show this message and exit.
+
+## `antenna-studio open`
+
+Open a run's HFSS project in the AEDT desktop, to look at the design and edit it.
+
+**Usage**:
+
+```console
+$ antenna-studio open [OPTIONS] [run]
+```
+
+**Arguments**:
+
+* `run <path>`: run folder or .aedt project (default: the newest run in the projects folder)
+
+**Options**:
+
+* `--config <path>`: config.toml to use instead of the user one
 * `--help`: Show this message and exit.
 
 ## `antenna-studio gui`

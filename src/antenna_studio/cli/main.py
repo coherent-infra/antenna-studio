@@ -314,6 +314,7 @@ def _run(
             typer.echo(f"  {k:<14} {summary['start_values_mm'][k]:.3f} -> {v:.3f} mm")
     typer.echo(f"  project        {summary['project']}")
     typer.echo(f"  results        {result.ctx.out_dir}")
+    typer.echo(f"  open in HFSS   antenna-studio open {_quote(str(result.ctx.out_dir))}")
 
 
 @app.command("build")
@@ -746,6 +747,31 @@ def assistant_forget_key_cmd(provider: ProviderOpt = None, config: ConfigOpt = N
     except AntennaStudioError as e:
         raise _fail(str(e)) from None
     typer.echo("Removed." if removed else "No key was saved for that provider.")
+
+
+def _quote(text: str) -> str:
+    return f'"{text}"' if " " in text else text
+
+
+@app.command("open")
+def open_cmd(
+    run: Annotated[
+        Path | None,
+        typer.Argument(help="run folder or .aedt project (default: the newest run in the projects folder)"),
+    ] = None,
+    config: ConfigOpt = None,
+) -> None:
+    """Open a run's HFSS project in the AEDT desktop, to look at the design and edit it."""
+    from antenna_studio.solver.aedt.launch import latest_run, open_run
+
+    try:
+        settings = load_settings(config)
+        target = run if run is not None else latest_run(Path(settings.projects.dir))
+        opened = open_run(target, settings)
+    except AntennaStudioError as e:
+        raise _fail(str(e)) from None
+    typer.echo(f"Opening {opened.project.name} in AEDT {opened.install.release} (it may take a minute to appear).")
+    typer.echo(f"  project  {opened.project}")
 
 
 @app.command("gui")
