@@ -49,8 +49,9 @@ METHODS: dict[str, str] = {
         "target peak gain, then the flare length is adjusted for the match at f0."
     ),
     "HelixTuner": (
-        "The helix is scaled for the S11 minimum at f0, the height of the first turn is searched for the "
-        "match, and the pitch is searched for the boresight axial ratio at f0."
+        "The helix starts at a one-wavelength circumference. The width of the matching strip (the flat "
+        "first quarter turn) is searched for S11 at f0, then the pitch for the boresight axial ratio at "
+        "f0; the size moves only if both targets are still missed."
     ),
     "IsolatedPairTuner": (
         "Both elements are tuned together for resonance and match as for a single patch; the coupling "

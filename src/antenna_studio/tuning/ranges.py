@@ -49,6 +49,7 @@ def knob_ranges(tuner: Any, start: Mapping[str, float]) -> dict[str, tuple[float
     if name == "NotchTuner":
         out[tuner.length_var] = (tuner.length_range[0], tuner.length_range[1])
     if name == "HelixTuner":
-        out[tuner.gap_var] = (tuner.gap_range[0], tuner.gap_range[1])
+        out[tuner.scale_var] = (tuner.scale_range[0], tuner.scale_range[1])  # hx_s starts at 1
+        out[tuner.match_var] = (tuner.match_range[0], tuner.match_range[1])
         out[tuner.pitch_var] = (tuner.pitch_range[0], tuner.pitch_range[1])
     return {k: (float(lo), float(hi)) for k, (lo, hi) in out.items()}

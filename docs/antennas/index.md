@@ -23,7 +23,7 @@ tuned, and whether it has been confirmed in a real HFSS solve.
 | [LPDA](lpda.md) | wideband | none | verified | Carrel log-periodic dipole array with a transposed boom feed; covers f0 to 2 f0. |
 | [Slot](slot.md) | aperture and slot | required | verified | Half-wave slot in the ground plane fed by an offset open-ended microstrip line. |
 | [Horn](horn.md) | aperture and slot | none | verified | Optimum-gain pyramidal horn on a standard waveguide; tuned for gain and match. |
-| [Helix](helix.md) | travelling wave | none | unverified | Axial-mode helix over a ground plane; tuned for centre frequency, match and axial ratio. |
+| [Helix](helix.md) | travelling wave | none | verified | Axial-mode helix over a ground plane, matched by a quarter-wave strip; tuned for match and axial ratio at f0. |
 
 **HFSS**: *verified* means built, solved and tuned in a real HFSS, meeting the antenna's targets;
 *unverified* means the model builds and runs but its results are not yet confirmed (see

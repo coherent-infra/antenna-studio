@@ -44,7 +44,7 @@ complete: anyone with a full HFSS licence can solve it.
 | `lpda` | verified | AEDT 2025 R2 Student, 2026-12-10: 1-2 GHz; 2 solves, 92% of the band below -10 dB from 0.90 GHz, worst in-band point -6.1 dB |
 | `slot` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 6 solves, 2.423 GHz, S11 -30.6 dB (-23.8 dB at 2.400 GHz) |
 | `horn` | verified | AEDT 2025 R2 Student, 2026-12-10: 10 GHz, WR-90, 15 dBi target; 2 solves, peak gain 15.37 dBi, S11 -20.3 dB at f0 |
-| `helix` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): at 2.4 GHz with 6 turns the S11 minimum is at 2.39 GHz and the boresight axial ratio 1.5-1.9 dB, but the best S11 near f0 stays at -7.3 to -7.7 dB (target -10 dB): a plain helix is about 140 ohm, which the first-turn height alone cannot bring to 50 ohm. It needs a matching section (see the roadmap). |
+| `helix` | verified | AEDT 2025 R2 Student, 2026-12-11: 6 turns with the matching strip, as synthesized (1 solve each). 2.4 GHz: S11 at f0 -12.1 dB, boresight AR 1.81 dB, peak gain 11.8 dBi, S11 <= -10 dB at 88 of 101 points from 1.8 to 3.0 GHz. 5.8 GHz: S11 at f0 -12.6 dB, AR 1.83 dB, peak gain 11.9 dBi, 93 of 101 points from 4.35 to 7.25 GHz |
 
 ## How to verify a variant
 

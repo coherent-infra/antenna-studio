@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Helix: the first quarter turn is now a flat strip just above the ground plane, a quarter-wave
+  transformer from the helix's ~140 ohm to the 50 ohm port (Kraus's practical feed). The tuner
+  searches the strip's width for the match. The synthesis gives the strip's impedance, width and
+  height in place of `start_gap_mm`.
+- Helix tuning judges S11 and the axial ratio at f0. An axial-mode helix is broadband, so moving
+  its deepest S11 dip to f0 pushed it out of axial mode; the size now moves only when the strip
+  width and pitch cannot meet the targets.
+- The helix is now verified in HFSS: at 2.4 and 5.8 GHz it meets its targets as synthesized,
+  with about 12 dBi peak gain and S11 at or below -10 dB over most of a ±25 % sweep.
+
 ## [0.3.1] - 2026-12-11
 
 ### Added

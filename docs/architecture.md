@@ -111,10 +111,10 @@ values are model variables, so a state change is one variable change).
 
 `tuning/aperture.py` tunes the horn (the flare re-synthesized for a design gain until the
 simulated peak gain meets the target, then the flare length for the match) and the helix (size
-for frequency, first-turn height for the match, pitch for the boresight axial ratio). The horn
+for frequency, matching-strip width for the match, pitch for the boresight axial ratio). The horn
 is fed by a wave port at the back of its waveguide, closed behind by a PEC plug; S11 is
 referenced to the TE10 mode's own impedance. Models whose ports must not move are drawn from
-the feed point outwards (the LPDA from its apex, the helix from its feed riser), so the size
+the feed point outwards (the LPDA from its apex, the helix from its feed point), so the size
 scale can be tuned.
 
 Model expressions follow HFSS: a plain number inside an expression that also has a length
