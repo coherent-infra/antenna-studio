@@ -88,7 +88,7 @@ conflicts = [[{ extra = "aedt" }, { extra = "aedt-2022r1" }]]
 [tool.briefcase]
 project_name = "antenna-studio"
 bundle = "io.github.coherent-infra"
-version = "0.3.2"  # keep equal to antenna_studio.__version__ (a test checks)
+version = "0.3.3"  # keep equal to antenna_studio.__version__ (a test checks)
 url = "https://coherent-infra.github.io/antenna-studio/"
 
 [tool.briefcase.app.antenna_studio_app]

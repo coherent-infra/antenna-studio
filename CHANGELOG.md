@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-11
+
 ### Changed
 - U-slot patch: the probe now sits at the open end of the U, near the patch centre, and is thick
   (radius about 0.37 of the board thickness), which keeps its inductance from spoiling the band;
