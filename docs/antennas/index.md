@@ -18,7 +18,7 @@ tuned, and whether it has been confirmed in a real HFSS solve.
 | [Dipole](dipole.md) | wire and printed | optional | verified | Centre-fed half-wave dipole: wire in free space or printed strip on a substrate. |
 | [Monopole](monopole.md) | wire and printed | optional | verified | Quarter-wave monopole: wire over a ground disc, or printed and fed by microstrip. |
 | [Yagi-Uda](yagi.md) | wire and printed | optional | verified | Reflector, driven dipole and 1-10 directors; wire or printed. |
-| [BSFA](bsfa.md) | wideband | required | unverified | Half-disc UWB monopole with two stubs that cut a notch at f0; tuned for the notch centre. |
+| [BSFA](bsfa.md) | wideband | required | verified | Half-disc UWB monopole with two coupled strips that cut a notch at f0; tuned for the notch centre. |
 | [Vivaldi](vivaldi.md) | wideband | required | unverified | Antipodal exponential taper; tuned for the lower cutoff and coverage of f0 to 3 f0. |
 | [LPDA](lpda.md) | wideband | none | verified | Carrel log-periodic dipole array with a transposed boom feed; covers f0 to 2 f0. |
 | [Slot](slot.md) | aperture and slot | required | verified | Half-wave slot in the ground plane fed by an offset open-ended microstrip line. |

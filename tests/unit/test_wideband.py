@@ -97,7 +97,7 @@ def test_a_failed_trial_solve_is_a_rejected_move() -> None:
 
 
 class FakeBsfa:
-    """Matched UWB (-15 dB) with a notch where the stubs are a quarter wave: f = K / (Ls + 2.6)."""
+    """Matched UWB (-15 dB) with a notch where the strips are a half wave: f = K / (Ls + 2.6)."""
 
     def __init__(self) -> None:
         self.v: dict[str, float] = {}
@@ -107,7 +107,7 @@ class FakeBsfa:
 
     def solve(self) -> PortResponse:
         f = np.linspace(3.0, 8.3, 241)
-        fn = 5.5 * (6.0 + 2.6) / (self.v["Ls"] + 2.6)  # the true stub is 6.0 mm for 5.5 GHz
+        fn = 5.5 * (14.9 + 2.6) / (self.v["Ls"] + 2.6)  # the true strip is 14.9 mm for 5.5 GHz
         s = -15.0 + 13.0 / (1 + ((f - fn) / 0.15) ** 2)
         return PortResponse(f, s)
 
@@ -120,7 +120,7 @@ def test_notch_tuner_centres_the_notch() -> None:
     assert isinstance(tuner, NotchTuner)
     res = tuner.run(FakeBsfa(), {"Ls": model.variable("Ls").value})
     assert res.success, res.message
-    assert res.values["Ls"] == pytest.approx(6.0, abs=0.15)
+    assert res.values["Ls"] == pytest.approx(14.9, abs=0.15)
     assert res.solves <= 4
 
 

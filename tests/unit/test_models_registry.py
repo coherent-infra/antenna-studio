@@ -114,7 +114,7 @@ def test_bsfa_band_start_below_notch() -> None:
     d = registry.get("bsfa")
     with pytest.raises(DesignInputError, match="20 %"):
         d.synthesize(f0=5.5, substrate="FR4", h=1.6, f_start_ghz=5.0)
-    assert d.synthesize(f0=5.5, substrate="FR4", h=1.6, f_start_ghz=3.1)["stub_len_mm"] > 0
+    assert d.synthesize(f0=5.5, substrate="FR4", h=1.6, f_start_ghz=3.1)["strip_len_mm"] > 0
 
 
 def test_reconfigurable_ratio() -> None:

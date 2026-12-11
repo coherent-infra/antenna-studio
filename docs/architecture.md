@@ -100,7 +100,7 @@ from the cos² coupling law and the open stub from the reactance.
 `tuning/wideband.py` (Vivaldi) scales the antenna so the lower -10 dB edge sits at f0, then
 runs a coordinate search over the shape variables on the mean dB by which S11 rises above
 -12 dB across the band; a trial solve that HFSS refuses counts as a rejected move.
-`tuning/notch.py` (BSFA) centres the band-stop notch with the stub length, (Ls + c0) scaling as
+`tuning/notch.py` (BSFA) centres the band-stop notch with the strip length, (Ls + c0) scaling as
 1 / f_notch, and requires the band on both sides of the notch to be matched.
 
 `tuning/multi.py` holds the patch variants with more than one target: the MIMO pair (port 1

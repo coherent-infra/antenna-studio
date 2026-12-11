@@ -12,6 +12,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   specification.
 
 ### Changed
+- BSFA: confirmed in HFSS. Two half-wave strips coupled beside the feed line replace the two
+  open stubs wired onto it, whose stop band was tens of percent wide and left the band around the
+  notch unmatched; the feed and ground are shorter (1.6 disc radii instead of 2.7). On FR4 at
+  5.5 GHz the notch lands within 0.2 % in 2 solves, and S11 is at most -10 dB from 3.1 to
+  8.25 GHz outside 5.37-5.80 GHz.
 - Desktop app: the window opens inside the screen's free area, centred, so its title bar is never
   hidden under a taskbar; on a small or highly scaled screen it opens maximised.
 - Desktop app: a cleaner, more responsive look: a selected table row is highlighted as a whole,

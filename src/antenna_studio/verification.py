@@ -80,11 +80,11 @@ RECORDS: dict[str, Verification] = {
         ),
         Verification(
             "bsfa",
-            "unverified",
-            "builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): on FR4 1.6 mm the stubs put the "
-            "notch at 5.49 GHz (S11 -1.2 dB) in 2 solves, but the UWB band around it is not matched (S11 -5 "
-            "to -8 dB from 3.1 to 6.5 GHz; matched only from 6.9 GHz). The half-disc and ground need "
-            "tuning for the band, which the stub tuner does not do yet.",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-11: FR4 1.6 mm, 5.5 GHz notch, band from 3.1 GHz; 2 solves, "
+            "notch at 5.511 GHz with S11 -4.9 dB there (above -10 dB only from 5.37 to 5.80 GHz); S11 "
+            "-18.7 dB at 4.4 GHz and -21.6 dB at 6.6 GHz, and at most -10 dB everywhere else from 3.1 "
+            "to 8.25 GHz; peak gain 2.9 dBi",
         ),
         Verification(
             "mimo",

@@ -1,10 +1,10 @@
 """Notch tuning for band-notched wideband antennas (BSFA): centre the band-stop notch on f0.
 
-The notch is the S11 maximum within 0.75-1.25 f0. The stubs are quarter-wave resonators, so the
-notch frequency scales as 1 / (Ls + c0), where c0 is the part of the electrical stub length that
-is not in Ls (the junction and the open end): (Ls + c0) x f_notch / f0. Success: the notch within
+The notch is the S11 maximum within 0.75-1.25 f0. The coupled strips are half-wave resonators, so
+the notch frequency scales as 1 / (Ls + c0), where c0 is the part of the electrical strip length
+that is not in Ls (the open ends): (Ls + c0) x f_notch / f0. Success: the notch within
 ``freq_tol`` of f0 and real (S11 there above ``notch_db``), with the band matched on both sides
-(S11 at most ``target_db`` at ``shoulders`` x f0). Only the stub length is tuned: a band that is
+(S11 at most ``target_db`` at ``shoulders`` x f0). Only the strip length is tuned: a band that is
 not matched outside the notch is reported, not fixed.
 """
 
