@@ -27,7 +27,6 @@ STATUS = {
 }
 
 ASSUMPTIONS = [
-    "Conductors are perfect electric conductors: conductor loss is not included. Dielectric loss (tan δ) is included.",
     "The radiation boundary is a quarter wavelength (at the lowest sweep frequency) from the model.",
     "Connector, feed cable and fabrication tolerances are not modelled.",
 ]
@@ -227,6 +226,7 @@ def _inputs(d: dict[str, Any]) -> Table:
             rows.append(["Peak gain target", f"{num(tg['gain_dbi'], 1)} dBi"])
         for k, m in (d.get("materials") or {}).items():
             rows.append([f"Material {k}", f"εr = {m['er']:g}, tan δ = {m['tand']:g}"])
+        rows += _material_rows(d)
         return Table(["Input", "Value"], rows, ["l", "l"])
     if d["kind"] == "project":
         rows += [
@@ -244,17 +244,34 @@ def _inputs(d: dict[str, Any]) -> Table:
     rows.append(["Design frequency", f"{d['f0_ghz']:g} GHz ({d.get('f0_meaning') or 'centre frequency'})"])
     sub = d.get("substrate")
     if sub:
+        quoted = f" at {sub['f_spec_ghz']:g} GHz" if sub.get("f_spec_ghz") else ""
         rows.append(
             [
                 "Substrate",
-                f"{sub['name']}: εr = {sub['er']:g}, tan δ = {sub['tand']:g}, thickness {sub['h_mm']:g} mm",
+                f"{sub['name']}: εr = {sub['er']:g}, tan δ = {sub['tand']:g}{quoted}, thickness {sub['h_mm']:g} mm",
             ]
         )
     else:
         rows.append(["Substrate", "none (free space)"])
+    rows += _material_rows(d)
     for k, v in sorted((d.get("params") or {}).items()):
         rows.append([k, f"{v}"])
     return Table(["Input", "Value"], rows, ["l", "l"])
+
+
+def _material_rows(d: dict[str, Any]) -> list[list[str]]:
+    """Conductors and dielectric model; runs from before these options were ideal."""
+    mo = d.get("material_options") or {}
+    rows = [["Conductors", mo.get("conductor_label") or "perfect conductor (lossless)"]]
+    if mo.get("dispersive"):
+        text = "frequency-dependent (Djordjevic–Sarkar)"
+        at = mo.get("board_at_f0")
+        if at:
+            text += f"; at {d['f0_ghz']:g} GHz εr = {at['er']:.3f}, tan δ = {at['tand']:.4f}"
+        rows.append(["Dielectrics", text])
+    elif d.get("substrate") or d.get("materials"):
+        rows.append(["Dielectrics", "constant εr and tan δ over the sweep"])
+    return rows
 
 
 def _dimensions(d: dict[str, Any]) -> Table:
@@ -382,7 +399,20 @@ def _assumptions(d: dict[str, Any]) -> list[str]:
             "tuned variables, the setup's adaptive frequency, and added its own frequency sweep.",
         ]
     plan = d.get("plan") or {}
-    out = list(ASSUMPTIONS)
+    mo = d.get("material_options") or {}
+    if mo.get("conductivity_s_per_m"):
+        metal = (
+            f"Conductors are {mo['conductor_label']}: conductor loss is included (sheets as a surface "
+            "impedance, solids and wires as bulk metal; surface roughness is not modelled)."
+        )
+    else:
+        metal = "Conductors are perfect electric conductors: conductor loss is not included."
+    dielectric = (
+        " Dielectric εr and tan δ follow frequency (Djordjevic–Sarkar)."
+        if mo.get("dispersive")
+        else " Dielectric loss (tan δ) is included, constant over the sweep."
+    )
+    out = [metal + dielectric, *ASSUMPTIONS]
     if plan:
         lo, hi = plan["sweep_ghz"]
         out.insert(

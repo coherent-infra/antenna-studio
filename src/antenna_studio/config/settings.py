@@ -17,6 +17,7 @@ from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from antenna_studio.config import paths
+from antenna_studio.core.models import MaterialOptions
 
 _CONFIG_PATH: ContextVar[Path | None] = ContextVar("antenna_studio_config_path", default=None)
 
@@ -65,6 +66,7 @@ class Settings(BaseSettings):
     projects: ProjectSettings = ProjectSettings()
     reports: ReportSettings = ReportSettings()
     assistant: AssistantSettings = AssistantSettings()
+    materials: MaterialOptions = MaterialOptions()  # the default for every run; CLI options override it
 
     @classmethod
     def settings_customise_sources(

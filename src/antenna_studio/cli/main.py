@@ -169,13 +169,20 @@ def synth_cmd(
     param: Annotated[
         list[str] | None, typer.Option("--param", "-p", help="extra parameter name=value (repeatable)")
     ] = None,
+    dispersive: Annotated[
+        bool | None,
+        typer.Option("--dispersive/--no-dispersive", help="board er and tand follow frequency (default: settings)"),
+    ] = None,
+    config: ConfigOpt = None,
     as_json: JsonOpt = False,
 ) -> None:
     """Starting dimensions from closed-form design equations. No solver needed."""
     try:
         d = registry.get(antenna)
         extras = dict(_parse_param(p) for p in (param or []))
-        res = d.synthesize(f0=f0, substrate=substrate, h=h, er=er, tand=tand, **extras)
+        if dispersive is None:
+            dispersive = load_settings(config).materials.dispersive
+        res = d.synthesize(f0=f0, substrate=substrate, h=h, er=er, tand=tand, dispersive=dispersive, **extras)
     except (AntennaStudioError, ValueError) as e:
         raise _fail(str(e)) from None
     if as_json:
@@ -204,6 +211,14 @@ GuiOpt = Annotated[
     bool | None, typer.Option("--gui/--no-gui", help="show the AEDT window (default: setting aedt.non_graphical)")
 ]
 CoresOpt = Annotated[int | None, typer.Option(help="CPU cores for the solver (default: AEDT's choice)")]
+ConductorOpt = Annotated[
+    str | None,
+    typer.Option(help="pec, copper, silver, gold, aluminium, brass or a conductivity in S/m (default: settings)"),
+]
+DispersiveOpt = Annotated[
+    bool | None,
+    typer.Option("--dispersive/--no-dispersive", help="board er and tand follow frequency (default: settings)"),
+]
 
 
 def _run(
@@ -220,6 +235,8 @@ def _run(
     cores: int | None,
     config: Path | None,
     as_json: bool,
+    conductor: str | None = None,
+    dispersive: bool | None = None,
 ) -> None:
     import logging
 
@@ -228,7 +245,13 @@ def _run(
     overrides: dict[str, Any] = {"projects": {"dir": out}} if out else {}
     custom = antenna.lower().endswith(".json")
     try:
+        if conductor is not None or dispersive is not None:
+            from antenna_studio.materials.conductors import normalise
+
+            opts = {"conductor": None if conductor is None else normalise(conductor), "dispersive": dispersive}
+            overrides["materials"] = {k: v for k, v in opts.items() if v is not None}
         settings = load_settings(config, **overrides)
+        mats = settings.materials
         if custom:
             options = (("--f0", f0), ("--substrate", substrate), ("--h", h), ("--er", er), ("--tand", tand))
             given = [n for n, v in (*options, ("--param", param)) if v]
@@ -241,7 +264,10 @@ def _run(
                 raise ValueError("--f0 is required, e.g. --f0 2.45GHz")
             d = registry.get(antenna)
             extras = dict(_parse_param(p) for p in (param or []))
-            request = d.request(f0=f0, substrate=substrate, h=h, er=er, tand=tand, **extras)
+            request = d.request(
+                f0=f0, substrate=substrate, h=h, er=er, tand=tand,
+                conductor=mats.conductor, dispersive=mats.dispersive, **extras,
+            )  # fmt: skip
     except (AntennaStudioError, ValueError) as e:
         raise _fail(str(e)) from None
     pkg = logging.getLogger(workflows.PKG_LOGGER)
@@ -293,31 +319,31 @@ def _run(
 @app.command("build")
 def build_cmd(
     antenna: AntennaArg, f0: F0Opt = None, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
-    tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
-    config: ConfigOpt = None, as_json: JsonOpt = False,
+    tand: TandOpt = None, param: ParamOpt = None, conductor: ConductorOpt = None, dispersive: DispersiveOpt = None,
+    out: OutOpt = None, gui: GuiOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
 ) -> None:  # fmt: skip
     """Draw the antenna in HFSS with ports, open region, far-field sphere and frequency sweep."""
-    _run("build", antenna, f0, substrate, h, er, tand, param, out, gui, None, config, as_json)
+    _run("build", antenna, f0, substrate, h, er, tand, param, out, gui, None, config, as_json, conductor, dispersive)
 
 
 @app.command("solve")
 def solve_cmd(
     antenna: AntennaArg, f0: F0Opt = None, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
-    tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
-    cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
+    tand: TandOpt = None, param: ParamOpt = None, conductor: ConductorOpt = None, dispersive: DispersiveOpt = None,
+    out: OutOpt = None, gui: GuiOpt = None, cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
 ) -> None:  # fmt: skip
     """Draw the antenna at its synthesized dimensions and solve it once."""
-    _run("solve", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json)
+    _run("solve", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json, conductor, dispersive)
 
 
 @app.command("tune")
 def tune_cmd(
     antenna: AntennaArg, f0: F0Opt = None, substrate: SubOpt = None, h: HOpt = None, er: ErOpt = None,
-    tand: TandOpt = None, param: ParamOpt = None, out: OutOpt = None, gui: GuiOpt = None,
-    cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
+    tand: TandOpt = None, param: ParamOpt = None, conductor: ConductorOpt = None, dispersive: DispersiveOpt = None,
+    out: OutOpt = None, gui: GuiOpt = None, cores: CoresOpt = None, config: ConfigOpt = None, as_json: JsonOpt = False,
 ) -> None:  # fmt: skip
     """Draw the antenna, then solve and adjust it until it resonates at f0 with a good match."""
-    _run("tune", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json)
+    _run("tune", antenna, f0, substrate, h, er, tand, param, out, gui, cores, config, as_json, conductor, dispersive)
 
 
 def _parse_var(text: str) -> Any:

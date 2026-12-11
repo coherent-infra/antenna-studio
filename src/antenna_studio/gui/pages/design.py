@@ -290,7 +290,8 @@ class DesignPage(QWidget):
             v = p.value()
             if v is not None:
                 kw[p.name] = v
-        return d.request(**kw)
+        mats = load_settings().materials  # set on the Settings page
+        return d.request(conductor=mats.conductor, dispersive=mats.dispersive, **kw)
 
     # ------------------------------------------------------------------ preview
     def refresh_preview(self) -> None:
@@ -306,7 +307,12 @@ class DesignPage(QWidget):
             return
         self.error.setText("")
         fill(self.dims, [quantity_row(k, v) for k, v in syn.items()])
-        self.notes.setText("\n".join(f"Note: {n}" for n in syn.notes))
+        notes = list(syn.notes)
+        if req.materials.conductor != "pec":
+            from antenna_studio.materials.conductors import label as metal_label
+
+            notes.append(f"conductors are {metal_label(req.materials.conductor)} (Settings).")
+        self.notes.setText("\n".join(f"Note: {n}" for n in notes))
         check = verification.lookup(d.variant(req)) if d.can_build else None
         if check is None:
             self.verif.set("No HFSS model yet", "neutral")

@@ -16,6 +16,7 @@ from antenna_studio.core import expr as ex
 from antenna_studio.core.errors import DesignInputError, SolverError
 from antenna_studio.core.geometry import (
     BUILTIN_MATERIALS,
+    PEC,
     Box,
     Circle,
     Cylinder,
@@ -33,6 +34,7 @@ SWEEP = "Sweep1"
 SPHERE = "Infinite Sphere1"
 RADIATION = "Rad1"
 PEC_SHEETS = "PEC_sheets"
+METAL_SHEETS = "Metal_sheets"  # finite-conductivity boundary on conductor sheets
 
 
 _PLANE = {"XY": "XY", "YZ": "YZ", "XZ": "ZX"}  # PyAEDT names the x-z plane ZX
@@ -80,13 +82,25 @@ def render(hfss: Any, model: Model) -> None:
         mat = hfss.materials.add_material(m.name)
         if not mat:
             raise SolverError(f"HFSS refused material {m.name!r}")
-        mat.permittivity = m.er
-        mat.dielectric_loss_tangent = m.tand
+        if m.dispersive_at_ghz is None:
+            mat.permittivity = m.er
+            mat.dielectric_loss_tangent = m.tand
+        # er(Freq) and conductivity(Freq); the loss is in the conductivity, so tand stays 0
+        elif not mat.set_djordjevic_sarkar_model(dk=m.er, df=m.tand, frequency=m.dispersive_at_ghz * 1e9):
+            raise SolverError(f"HFSS refused the dispersive model of material {m.name!r}")
+    metal = PEC  # what PEC solids and wires are made of
+    if model.conductor is not None:
+        metal = f"metal_{model.conductor.conductivity:.4g}".replace(".", "p").replace("+", "")
+        mat = hfss.materials.add_material(metal)
+        if not mat:
+            raise SolverError(f"HFSS refused material {metal!r}")
+        mat.conductivity = model.conductor.conductivity
 
     sheets: list[str] = []
     for s in model.shapes:
         if isinstance(s, Box):
-            obj = hfss.modeler.create_box(_pt(s.origin), _pt(s.size), name=s.name, material=s.material)
+            material = metal if s.material == PEC else s.material
+            obj = hfss.modeler.create_box(_pt(s.origin), _pt(s.size), name=s.name, material=material)
         elif isinstance(s, Cylinder):
             obj = hfss.modeler.create_cylinder(
                 s.axis,
@@ -95,7 +109,7 @@ def render(hfss: Any, model: Model) -> None:
                 _e(s.height),
                 num_sides=s.segments,
                 name=s.name,
-                material=s.material,
+                material=metal if s.material == PEC else s.material,
             )
         elif isinstance(s, Polygon):
             obj = hfss.modeler.create_polyline(
@@ -107,7 +121,7 @@ def render(hfss: Any, model: Model) -> None:
             obj = hfss.modeler.create_polyline(
                 [_pt(p) for p in s.points],
                 name=s.name,
-                material="pec",
+                material=metal,
                 xsection_type="Circle",
                 xsection_width=f"2*({_e(s.radius)})",
                 xsection_num_seg=s.segments,
@@ -129,8 +143,15 @@ def render(hfss: Any, model: Model) -> None:
             raise SolverError(f"HFSS could not unite {', '.join(group)}")
         gone = set(group[1:])
         sheets = [n for n in sheets if n not in gone]
-    if sheets and not hfss.assign_perfecte_to_sheets(sheets, name=PEC_SHEETS):
+    if sheets and model.conductor is None and not hfss.assign_perfecte_to_sheets(sheets, name=PEC_SHEETS):
         raise SolverError("HFSS could not make the conductor sheets perfect electric conductors")
+    if sheets and model.conductor is not None:
+        # a surface impedance on both sides of each sheet: a thin metal layer, not a perfect one
+        ok = hfss.assign_finite_conductivity(
+            sheets, conductivity=model.conductor.conductivity, is_two_side=True, name=METAL_SHEETS
+        )
+        if not ok:
+            raise SolverError("HFSS could not give the conductor sheets a finite conductivity")
 
     values = model.values()
     for p in model.ports:
@@ -186,6 +207,8 @@ def render(hfss: Any, model: Model) -> None:
     )
     if not sweep:
         raise SolverError("HFSS could not create the frequency sweep")
+    if model.conductor is not None:
+        log.info("conductors: %s, %.3g S/m", model.conductor.name, model.conductor.conductivity)
     log.info(
         "model %r drawn: %d shapes, %d port(s), sweep %.3g-%.3g GHz (%d points, %s)",
         model.name,

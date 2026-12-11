@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from antenna_studio.core.errors import DesignInputError, NotAvailableYetError
+from antenna_studio.core.geometry import Conductor, Material, with_real_materials
 from antenna_studio.core.models import DesignRequest, SubstrateSpec, SynthesisResult
 
 if TYPE_CHECKING:
@@ -76,10 +77,15 @@ class AntennaDefinition(ABC):
         req = request if request is not None else self.request(**kwargs)
         params = self.parse_params(req)
         notes: list[str] = []
-        sub = req.substrate
+        sub = req.design_substrate
         if self.substrate_use is SubstrateUse.NONE and sub is not None:
             notes.append(f"{self.label} is an all-metal antenna: the substrate is ignored.")
             sub = None
+        if sub is not None and req.substrate is not None and sub is not req.substrate:
+            notes.append(
+                f"dispersive board: er {sub.er:.3f} and tan d {sub.tand:.4f} at {req.f0_ghz:g} GHz "
+                f"(quoted {req.substrate.er:g} and {req.substrate.tand:g} at {req.substrate.f_spec_ghz:g} GHz)."
+            )
         values = self._synthesize(req.f0_ghz, sub, params, notes)
         return SynthesisResult(self.key, {k: float(v) for k, v in values.items()}, tuple(notes))
 
@@ -111,8 +117,9 @@ class AntennaDefinition(ABC):
         """Solver-neutral model of the antenna at its synthesized starting dimensions."""
         req = request if request is not None else self.request(**kwargs)
         params = self.parse_params(req)
-        sub = None if self.substrate_use is SubstrateUse.NONE else req.substrate
+        sub = None if self.substrate_use is SubstrateUse.NONE else req.design_substrate
         m = self._model(req, sub, params, self.synthesize(req))
+        m = apply_material_options(m, req, sub)
         m.validate()
         return m
 
@@ -128,3 +135,23 @@ class AntennaDefinition(ABC):
 
     def __repr__(self) -> str:
         return f"<antenna {self.key!r} ({self.label})>"
+
+
+def apply_material_options(model: Model, req: DesignRequest, sub: SubstrateSpec | None) -> Model:
+    """``model`` (drawn for the board ``sub`` as synthesis saw it) with ``req``'s material options."""
+    from antenna_studio.antennas._common import substrate_material
+
+    opts = req.materials
+    sigma = opts.conductivity
+    conductor = Conductor(opts.conductor, sigma) if sigma is not None else None
+    dispersive: dict[str, Material] = {}
+    if opts.dispersive and sub is not None and req.substrate is not None and sub.tand > 0:
+        drawn = substrate_material(sub).name
+        if any(m.name == drawn for m in model.materials):
+            board = req.substrate
+            f_spec = board.f_spec_ghz if board.f_spec_ghz is not None else req.f0_ghz
+            name = substrate_material(board).name + f"_ds{f_spec:g}GHz".replace(".", "p")
+            dispersive[drawn] = Material(name, board.er, board.tand, dispersive_at_ghz=f_spec)
+    if conductor is None and not dispersive:
+        return model
+    return with_real_materials(model, conductor, dispersive)

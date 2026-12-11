@@ -98,6 +98,8 @@ $ antenna-studio synth [OPTIONS] {antenna}
 * `--er <float>`: relative permittivity (overrides the catalogue)
 * `--tand <float>`: loss tangent (overrides the catalogue)
 * `-p, --param <list[str]>`: extra parameter name=value (repeatable)
+* `--dispersive / --no-dispersive`: board er and tand follow frequency (default: settings)
+* `--config <path>`: config.toml to use instead of the user one
 * `--json`: machine-readable output
 * `--help`: Show this message and exit.
 
@@ -123,6 +125,8 @@ $ antenna-studio build [OPTIONS] {antenna}
 * `--er <float>`: relative permittivity (overrides the catalogue)
 * `--tand <float>`: loss tangent (overrides the catalogue)
 * `-p, --param <list[str]>`: extra parameter name=value (repeatable)
+* `--conductor <str>`: pec, copper, silver, gold, aluminium, brass or a conductivity in S/m (default: settings)
+* `--dispersive / --no-dispersive`: board er and tand follow frequency (default: settings)
 * `--out <path>`: projects folder for this run (default: settings)
 * `--gui / --no-gui`: show the AEDT window (default: setting aedt.non_graphical)
 * `--config <path>`: config.toml to use instead of the user one
@@ -151,6 +155,8 @@ $ antenna-studio solve [OPTIONS] {antenna}
 * `--er <float>`: relative permittivity (overrides the catalogue)
 * `--tand <float>`: loss tangent (overrides the catalogue)
 * `-p, --param <list[str]>`: extra parameter name=value (repeatable)
+* `--conductor <str>`: pec, copper, silver, gold, aluminium, brass or a conductivity in S/m (default: settings)
+* `--dispersive / --no-dispersive`: board er and tand follow frequency (default: settings)
 * `--out <path>`: projects folder for this run (default: settings)
 * `--gui / --no-gui`: show the AEDT window (default: setting aedt.non_graphical)
 * `--cores <int>`: CPU cores for the solver (default: AEDT's choice)
@@ -180,6 +186,8 @@ $ antenna-studio tune [OPTIONS] {antenna}
 * `--er <float>`: relative permittivity (overrides the catalogue)
 * `--tand <float>`: loss tangent (overrides the catalogue)
 * `-p, --param <list[str]>`: extra parameter name=value (repeatable)
+* `--conductor <str>`: pec, copper, silver, gold, aluminium, brass or a conductivity in S/m (default: settings)
+* `--dispersive / --no-dispersive`: board er and tand follow frequency (default: settings)
 * `--out <path>`: projects folder for this run (default: settings)
 * `--gui / --no-gui`: show the AEDT window (default: setting aedt.non_graphical)
 * `--cores <int>`: CPU cores for the solver (default: AEDT's choice)

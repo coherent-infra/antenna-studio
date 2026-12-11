@@ -5,7 +5,7 @@ Settings come from four places; a later one wins:
 1. built-in defaults;
 2. `config.toml` in your user configuration folder;
 3. `ANTENNA_STUDIO_*` environment variables;
-4. command-line options, such as `--no-gui` or `--out`.
+4. command-line options, such as `--no-gui`, `--out` or `--conductor`.
 
 The desktop app's Settings page writes the same `config.toml`.
 
@@ -27,6 +27,9 @@ non_graphical = true
 dir = "D:/antenna-runs"
 min_free_gb = 5
 
+[materials]
+conductor = "copper"
+
 [assistant]
 provider = "gemini"
 ```
@@ -42,6 +45,8 @@ provider = "gemini"
 | `projects.dir` | `~/AntennaStudio/projects` | where projects, results and reports go |
 | `projects.min_free_gb` | `3` | refuse to start a run when the disk has less free space than this |
 | `reports.open_browser` | `true` | open the HTML report when a run ends |
+| `materials.conductor` | `pec` | metal of every conductor: `pec` (lossless), `copper`, `silver`, `gold`, `aluminium`, `brass`, or a conductivity in S/m; see [Materials](materials.md) |
+| `materials.dispersive` | `false` | board εr and tan δ follow frequency (Djordjevic–Sarkar) instead of staying constant |
 | `assistant.provider` | `anthropic` | `anthropic`, `openai`, `gemini` or `openai-compatible` |
 | `assistant.model` | the provider's default | model id |
 | `assistant.base_url` | none | endpoint address, for `openai-compatible` |

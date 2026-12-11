@@ -22,7 +22,7 @@ everything that depends on it.
 | `f0` | yes | Design frequency (GHz) |
 | `band` | no | `[low, high]` (GHz) to match over a band; without it the antenna is matched at f0 |
 | `targets` | no | `{"s11_db": -10, "gain_dbi": null}`: the S11 to reach, and an optional minimum peak gain |
-| `materials` | no | Dielectrics: `{"fr4": {"er": 4.4, "tand": 0.02}}` |
+| `materials` | no | Dielectrics: `{"fr4": {"er": 4.4, "tand": 0.02}}`, quoted at f0 (see [Materials](materials.md)) |
 | `variables` | yes | Every dimension (below) |
 | `objects` | yes | The geometry (below) |
 | `operations` | no | `subtract` and `unite` (below) |

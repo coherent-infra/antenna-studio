@@ -20,7 +20,11 @@ from PySide6.QtWidgets import (
 
 from antenna_studio.config import paths
 from antenna_studio.config.settings import load_settings, save_settings
+from antenna_studio.core.models import MaterialOptions
 from antenna_studio.gui.widgets import Card, field, fill, label, page_header, row, table
+from antenna_studio.materials import conductors
+
+CUSTOM_METAL = "other"
 
 
 class SettingsPage(QWidget):
@@ -71,6 +75,30 @@ class SettingsPage(QWidget):
         proj.body.addWidget(self.open_browser)
         lay.addWidget(proj)
 
+        mats = Card("Materials")
+        self.conductor = QComboBox()
+        self.conductor.addItem("Perfect conductor (lossless)", conductors.PEC)
+        for name, sigma in conductors.CONDUCTIVITY_S_PER_M.items():
+            self.conductor.addItem(f"{name.capitalize()} ({sigma / 1e6:g} MS/m)", name)
+        self.conductor.addItem("Other conductivity", CUSTOM_METAL)
+        self.sigma = QDoubleSpinBox()
+        self.sigma.setRange(0.1, 1000.0)
+        self.sigma.setDecimals(2)
+        self.sigma.setSuffix(" MS/m")
+        self.conductor.currentIndexChanged.connect(self._metal_changed)
+        self.dispersive = QCheckBox("Board permittivity and loss follow frequency (Djordjevic–Sarkar model)")
+        mats.body.addWidget(field("Conductors", self.conductor))
+        mats.body.addWidget(field("Conductivity", self.sigma))
+        mats.body.addWidget(self.dispersive)
+        mats.body.addWidget(
+            label(
+                "Used by every build, solve and tune. A perfect conductor and constant board values are the "
+                "defaults; a real metal adds conductor loss, which lowers efficiency and gain.",
+                "hint",
+            )
+        )
+        lay.addWidget(mats)
+
         ai = Card("AI design assistant")
         self.provider = QComboBox()
         self.model = QLineEdit()
@@ -112,6 +140,12 @@ class SettingsPage(QWidget):
         self.projects.setText(str(s.projects.dir))
         self.min_free.setValue(s.projects.min_free_gb)
         self.open_browser.setChecked(s.reports.open_browser)
+        metal = s.materials.conductor
+        idx = self.conductor.findData(metal)
+        self.conductor.setCurrentIndex(idx if idx >= 0 else self.conductor.findData(CUSTOM_METAL))
+        self.sigma.setValue((s.materials.conductivity or 5.8e7) / 1e6)
+        self._metal_changed()
+        self.dispersive.setChecked(s.materials.dispersive)
         self.provider.clear()
         for k, p in PROVIDERS.items():
             self.provider.addItem(p.label, k)
@@ -127,12 +161,24 @@ class SettingsPage(QWidget):
         s.projects.dir = Path(self.projects.text().strip() or str(paths.default_projects_dir()))
         s.projects.min_free_gb = self.min_free.value()
         s.reports.open_browser = self.open_browser.isChecked()
+        metal = self.conductor.currentData()
+        s.materials = MaterialOptions(
+            conductor=self.sigma.value() * 1e6 if metal == CUSTOM_METAL else metal,
+            dispersive=self.dispersive.isChecked(),
+        )
         s.assistant.provider = self.provider.currentData()
         s.assistant.model = self.model.text().strip() or None
         s.assistant.base_url = self.base_url.text().strip() or None
         path = save_settings(s, self.config_file)
         self.saved.setText("Saved.")
         return path
+
+    def _metal_changed(self) -> None:
+        metal = self.conductor.currentData()
+        self.sigma.setEnabled(metal == CUSTOM_METAL)
+        sigma = conductors.conductivity(metal) if metal not in (None, CUSTOM_METAL) else None
+        if sigma is not None:
+            self.sigma.setValue(sigma / 1e6)
 
     def _browse(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Projects folder", self.projects.text())

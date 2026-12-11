@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Material options. Conductors can be a real metal (`--conductor copper`, or silver, gold,
+  aluminium, brass, or a conductivity in S/m) instead of a perfect conductor, so conductor loss
+  shows in efficiency and gain. Boards can be dispersive (`--dispersive`): εr and tan δ follow
+  frequency (Djordjevic–Sarkar model), and synthesis designs with the values at f0. Both are off
+  by default, so earlier results do not change; set them per run, in `config.toml`
+  (`[materials]`), or on the desktop app's Settings page. Reports and `result.json` state them.
+- The board catalogue records where its values are quoted: 1 GHz for FR4, 10 GHz for the Rogers
+  laminates.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

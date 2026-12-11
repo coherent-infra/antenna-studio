@@ -44,6 +44,7 @@ nav:
       - Desktop app: desktop-app.md
       - Command reference: cli.md
       - Configuration: configuration.md
+      - Materials: materials.md
       - Python: python.md
       - Troubleshooting: troubleshooting.md
   - Antennas:

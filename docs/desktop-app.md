@@ -58,6 +58,7 @@ and folder. Open a run's report or folder from here.
 ## Settings
 
 The AEDT installations found and the one to use, whether to run AEDT without its window, the
-projects folder, whether to open the report when a run ends, and the assistant's provider and API
-key. They are saved to the same `config.toml` the command line reads (see
+projects folder, whether to open the report when a run ends, the materials (the conductors' metal
+and whether the board is dispersive, see [Materials](materials.md)), and the assistant's provider
+and API key. They are saved to the same `config.toml` the command line reads (see
 [Configuration](configuration.md)).

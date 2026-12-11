@@ -48,11 +48,25 @@ class Variable:
 
 @dataclass(frozen=True)
 class Material:
-    """A lossy dielectric. ``pec`` and ``vacuum`` are built in and need no entry."""
+    """A lossy dielectric. ``pec`` and ``vacuum`` are built in and need no entry.
+
+    With ``dispersive_at_ghz`` set, ``er`` and ``tand`` are the values at that frequency and follow
+    frequency from there (Djordjevic-Sarkar model); otherwise they are the same at every frequency.
+    """
 
     name: str
     er: float
     tand: float = 0.0
+    dispersive_at_ghz: float | None = None
+
+
+@dataclass(frozen=True)
+class Conductor:
+    """A metal of finite conductivity, used for every conductor of a model instead of a perfect one:
+    PEC solids and wires take it as their material, conductor sheets as a surface impedance."""
+
+    name: str  # as the user chose it: copper, gold, ... or a conductivity
+    conductivity: float  # S/m
 
 
 # ------------------------------------------------------------------ shapes
@@ -215,6 +229,7 @@ class Model:
     merge: tuple[tuple[str, ...], ...] = ()  # conductor sheets, or PEC solids, united into one object
     rlcs: tuple[LumpedRLC, ...] = ()
     cuts: tuple[Cut, ...] = ()  # subtractions, applied after drawing and before merging
+    conductor: Conductor | None = None  # None: conductors are perfect (lossless)
 
     # ---------------------------------------------------------- variables
     def values(self, **overrides: float) -> dict[str, float]:
@@ -402,3 +417,35 @@ class Model:
                 raise DesignInputError(f"{self.name}: rectangle {s.name!r} has zero size")
             elif isinstance(s, Circle) and ex.evaluate(s.radius, vals) <= 0:
                 raise DesignInputError(f"{self.name}: circle {s.name!r} has a non-positive radius")
+
+
+def with_real_materials(
+    model: Model, conductor: Conductor | None = None, dispersive: Mapping[str, Material] | None = None
+) -> Model:
+    """``model`` with a finite-conductivity ``conductor`` and dispersive dielectrics.
+
+    ``dispersive`` maps a material's name to the material that replaces it (it may be renamed;
+    shapes follow). A fast sweep becomes an interpolating one when a material disperses: a fast
+    sweep extrapolates from one solved frequency, which does not follow material that changes
+    with frequency.
+    """
+    swap = dict(dispersive or {})
+    unknown = set(swap) - {m.name for m in model.materials}
+    if unknown:
+        raise DesignInputError(f"{model.name}: no material(s) {sorted(unknown)}")
+    rename = {old: new.name for old, new in swap.items()}
+    shapes = tuple(
+        replace(s, material=rename[s.material]) if isinstance(s, Box | Cylinder) and s.material in rename else s
+        for s in model.shapes
+    )
+    materials = tuple(swap.get(m.name, m) for m in model.materials)
+    plan = model.plan
+    if any(m.dispersive_at_ghz is not None for m in materials) and plan.sweep_type == "Fast":
+        plan = replace(plan, sweep_type="Interpolating")
+    return replace(
+        model,
+        shapes=shapes,
+        materials=materials,
+        plan=plan,
+        conductor=conductor if conductor is not None else model.conductor,
+    )

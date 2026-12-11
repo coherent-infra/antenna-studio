@@ -21,7 +21,7 @@ from antenna_studio import registry, verification
 from antenna_studio.config.settings import Settings
 from antenna_studio.core.errors import RunCancelledError, SolverError
 from antenna_studio.core.geometry import Model, WavePort
-from antenna_studio.core.models import DesignRequest
+from antenna_studio.core.models import DesignRequest, MaterialOptions
 from antenna_studio.core.results import PortResponse
 from antenna_studio.tuning.project import TunedVar
 from antenna_studio.tuning.ranges import knob_ranges
@@ -169,6 +169,7 @@ class RunResult:
             "antenna": self.request.antenna,
             "f0_ghz": self.request.f0_ghz,
             "substrate": self.request.substrate.model_dump() if self.request.substrate else None,
+            "material_options": material_summary(self.request),
             "params": self.request.params,
             "project": str(self.ctx.project_path),
             "elapsed_s": round(self.ctx.elapsed_s, 1),
@@ -232,7 +233,51 @@ def command_line(request: DesignRequest, mode: str) -> str:
             parts += ["--er", f"{sub.er:g}", "--tand", f"{sub.tand:g}"]
     for k, v in sorted(request.params.items()):
         parts += ["-p", f"{k}={v}"]
-    return " ".join(parts)
+    return " ".join(parts + material_flags(request.materials))
+
+
+def custom_materials(model: Model, opts: MaterialOptions, f0_ghz: float) -> Model:
+    """A specification's model with the material options: its dielectrics are taken as quoted at f0."""
+    from antenna_studio.core.geometry import Conductor, Material, with_real_materials
+
+    sigma = opts.conductivity
+    conductor = Conductor(opts.conductor, sigma) if sigma is not None else None
+    dispersive: dict[str, Material] = {}
+    if opts.dispersive:
+        for m in model.materials:
+            if m.tand > 0 and m.dispersive_at_ghz is None:
+                name = f"{m.name}_ds{f0_ghz:g}GHz".replace(".", "p")
+                dispersive[m.name] = Material(name, m.er, m.tand, dispersive_at_ghz=f0_ghz)
+    if conductor is None and not dispersive:
+        return model
+    return with_real_materials(model, conductor, dispersive)
+
+
+def options_summary(opts: MaterialOptions) -> dict[str, Any]:
+    from antenna_studio.materials import conductors
+
+    return {
+        "conductor": opts.conductor,
+        "conductor_label": conductors.label(opts.conductor),
+        "conductivity_s_per_m": opts.conductivity,
+        "dispersive": opts.dispersive,
+    }
+
+
+def material_flags(opts: MaterialOptions) -> list[str]:
+    """CLI options that repeat ``opts`` (none for ideal materials)."""
+    flags = [] if opts.conductor == "pec" else ["--conductor", opts.conductor]
+    return flags + (["--dispersive"] if opts.dispersive else [])
+
+
+def material_summary(request: DesignRequest) -> dict[str, Any]:
+    """How real the run's materials were, for result.json and the report."""
+    out = options_summary(request.materials)
+    opts = request.materials
+    board = request.design_substrate
+    if opts.dispersive and board is not None and request.substrate is not None:
+        out["board_at_f0"] = {"er": round(board.er, 4), "tand": round(board.tand, 5)}
+    return out
 
 
 def save_response_csv(resp: PortResponse, path: Path) -> Path:
@@ -430,6 +475,7 @@ class CustomRunResult:
     ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
     peak_gain_dbi: float | None = None
     versions: dict[str, Any] = field(default_factory=dict)
+    material_options: MaterialOptions = field(default_factory=MaterialOptions)
 
     def summary(self) -> dict[str, Any]:
         from antenna_studio.custom.units import UNIT_VAR
@@ -444,13 +490,16 @@ class CustomRunResult:
             "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.ctx.started)),
             "label": spec.name,
             "f0_meaning": "design frequency",
-            "command": f"antenna-studio {self.mode} {_quoted(str(self.spec_path))}",
+            "command": " ".join(
+                [f"antenna-studio {self.mode} {_quoted(str(self.spec_path))}", *material_flags(self.material_options)]
+            ),
             "versions": self.versions,
             "spec_file": str(self.spec_path),
             "f0_ghz": f0,
             "band_ghz": list(spec.band) if spec.band else None,
             "targets": spec.targets.model_dump(),
             "materials": {k: m.model_dump() for k, m in spec.materials.items()},
+            "material_options": options_summary(self.material_options),
             "variables": [
                 {
                     "name": v.name,
@@ -542,7 +591,7 @@ def run_custom(
         raise ValueError(f"unknown mode {mode!r}")
     src = Path(spec_path).expanduser().resolve()
     design = load(src)
-    model = design.model
+    design.model = model = custom_materials(design.model, settings.materials, design.spec.f0)
     tuner = design.tuner() if mode == "tune" else None
 
     backend = compat.require_backend()
@@ -557,7 +606,7 @@ def run_custom(
         log.warning(w)
     non_graphical = settings.aedt.non_graphical if graphical is None else not graphical
     ctx = RunContext.named(settings.projects.dir, f"{model.name}_{design.spec.f0:g}GHz".replace(".", "p"))
-    result = CustomRunResult(design, src, ctx, mode)
+    result = CustomRunResult(design, src, ctx, mode, material_options=settings.materials)
     result.versions = _versions(install, backend)
     if tuner is not None:
         result.knobs = list(tuner.knobs)

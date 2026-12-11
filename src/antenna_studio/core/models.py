@@ -9,7 +9,8 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from antenna_studio.core.units import to_ghz, to_mm
-from antenna_studio.materials import substrates
+from antenna_studio.materials import conductors, substrates
+from antenna_studio.materials.dispersion import djordjevic_sarkar
 
 
 class SubstrateSpec(BaseModel):
@@ -21,11 +22,50 @@ class SubstrateSpec(BaseModel):
     er: float = Field(gt=1.0, description="relative permittivity")
     tand: float = Field(ge=0.0, description="loss tangent")
     h_mm: float = Field(gt=0.0, description="thickness (mm)")
+    f_spec_ghz: float | None = Field(
+        default=None, gt=0.0, description="frequency where er and tand are quoted (GHz); None: the design frequency"
+    )
 
     @field_validator("h_mm", mode="before")
     @classmethod
     def _h(cls, v: Any) -> float:
         return to_mm(v)
+
+    def at(self, f_ghz: float) -> SubstrateSpec:
+        """This board's er and tand at ``f_ghz`` (Djordjevic-Sarkar model), quoted at ``f_ghz``."""
+        if self.f_spec_ghz is None or self.f_spec_ghz == f_ghz:
+            return self
+        er, tand = djordjevic_sarkar(self.er, self.tand, self.f_spec_ghz, f_ghz)
+        return self.model_copy(update={"er": er, "tand": tand, "f_spec_ghz": f_ghz})
+
+
+class MaterialOptions(BaseModel):
+    """How real the materials are. The defaults (a perfect conductor, constant er and tand) match
+    every result before these options existed."""
+
+    model_config = ConfigDict(frozen=True)
+
+    conductor: str = Field(
+        default=conductors.PEC,
+        description="pec (lossless), a metal (copper, silver, gold, aluminium, brass) or a conductivity in S/m",
+    )
+    dispersive: bool = Field(
+        default=False, description="er and tand follow frequency (Djordjevic-Sarkar) instead of staying constant"
+    )
+
+    @field_validator("conductor", mode="before")
+    @classmethod
+    def _conductor(cls, v: Any) -> str:
+        return conductors.normalise(v)
+
+    @property
+    def conductivity(self) -> float | None:
+        """S/m; None for a perfect conductor."""
+        return conductors.conductivity(self.conductor)
+
+    @property
+    def ideal(self) -> bool:
+        return self.conductor == conductors.PEC and not self.dispersive
 
 
 class DesignRequest(BaseModel):
@@ -37,6 +77,7 @@ class DesignRequest(BaseModel):
     f0_ghz: float = Field(gt=0.0, description="design frequency (GHz); its meaning depends on the antenna")
     substrate: SubstrateSpec | None = Field(default=None, description="None means free space")
     params: dict[str, float | int] = Field(default_factory=dict)
+    materials: MaterialOptions = Field(default_factory=MaterialOptions)
 
     @field_validator("f0_ghz", mode="before")
     @classmethod
@@ -52,13 +93,16 @@ class DesignRequest(BaseModel):
         h: str | float | None = None,
         er: float | None = None,
         tand: float | None = None,
+        conductor: str | float | None = None,
+        dispersive: bool | None = None,
         **params: float | int,
     ) -> DesignRequest:
         """Build a request from loose inputs.
 
         ``substrate`` is a catalogue name (``"FR4"``, ``"RO4003C"``) or ``"Custom"``; ``er`` and
         ``tand`` override catalogue values and are required for a custom board. ``None`` with no
-        ``er`` means free space.
+        ``er`` means free space. Values given here are taken as quoted at the design frequency.
+        ``conductor`` and ``dispersive`` set the :class:`MaterialOptions` (default: ideal materials).
         """
         sub: SubstrateSpec | None = None
         if substrate is not None or er is not None:
@@ -75,12 +119,27 @@ class DesignRequest(BaseModel):
                     er=cat.er if er is None else er,
                     tand=cat.tand if tand is None else tand,
                     h_mm=to_mm(h),
+                    f_spec_ghz=cat.f_spec_ghz if er is None and tand is None else None,
                 )
-        return cls(antenna=antenna, f0_ghz=to_ghz(f0), substrate=sub, params=dict(params))
+        opts: dict[str, Any] = {}
+        if conductor is not None:
+            opts["conductor"] = conductor
+        if dispersive is not None:
+            opts["dispersive"] = dispersive
+        return cls(
+            antenna=antenna, f0_ghz=to_ghz(f0), substrate=sub, params=dict(params), materials=MaterialOptions(**opts)
+        )
 
     @property
     def free_space(self) -> bool:
         return self.substrate is None
+
+    @property
+    def design_substrate(self) -> SubstrateSpec | None:
+        """The board as synthesis sees it: with the dispersive option, its er and tand at f0."""
+        if self.substrate is None or not self.materials.dispersive:
+            return self.substrate
+        return self.substrate.at(self.f0_ghz)
 
 
 @dataclass(frozen=True)

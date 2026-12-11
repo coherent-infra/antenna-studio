@@ -31,14 +31,20 @@ def _model(d: dict[str, Any], run_dir: Path) -> Model | None:
     if d.get("kind") != "antenna":
         return None
     from antenna_studio.core import registry
+    from antenna_studio.core.models import DesignRequest, MaterialOptions, SubstrateSpec
 
     try:
         antenna = registry.get(d["antenna"])
         sub = d.get("substrate")
-        kw: dict[str, Any] = dict(d.get("params") or {})
-        if sub:
-            kw.update(substrate=sub["name"], h=sub["h_mm"], er=sub["er"], tand=sub["tand"])
-        return antenna.model(antenna.request(f0=d["f0_ghz"], **kw))
+        mo = d.get("material_options") or {}
+        req = DesignRequest(
+            antenna=antenna.key,
+            f0_ghz=d["f0_ghz"],
+            substrate=SubstrateSpec(**sub) if sub else None,
+            params=dict(d.get("params") or {}),
+            materials=MaterialOptions(conductor=mo.get("conductor", "pec"), dispersive=mo.get("dispersive", False)),
+        )
+        return antenna.model(req)
     except Exception as e:  # an antenna whose model changed since the run: no geometry figure
         log.warning("the geometry figure was skipped: %s", e)
         return None

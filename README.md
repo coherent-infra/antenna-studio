@@ -263,6 +263,8 @@ writes the same file.
 | `projects.dir` | `~/AntennaStudio/projects` | where projects, results and reports go |
 | `projects.min_free_gb` | `3` | refuse to start when the disk is nearly full |
 | `reports.open_browser` | `true` | open the HTML report when a run ends |
+| `materials.conductor` | `pec` | `pec` (lossless), `copper`, `silver`, `gold`, `aluminium`, `brass` or a conductivity in S/m |
+| `materials.dispersive` | `false` | board εr and tan δ follow frequency (Djordjevic–Sarkar model) |
 | `assistant.provider` | `anthropic` | `anthropic`, `openai`, `gemini` or `openai-compatible` |
 | `assistant.model` | the provider's | model id |
 | `assistant.base_url` | none | endpoint address, for `openai-compatible` |

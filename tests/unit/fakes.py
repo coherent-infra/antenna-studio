@@ -57,7 +57,13 @@ class FakeHfss:
 
     def _add_material(self, name: str) -> Any:
         self.calls.append(("add_material", (name,), {}))
-        return SimpleNamespace(permittivity=None, dielectric_loss_tangent=None)
+        return SimpleNamespace(
+            name=name,
+            permittivity=None,
+            dielectric_loss_tangent=None,
+            conductivity=None,
+            set_djordjevic_sarkar_model=self._rec("set_djordjevic_sarkar_model"),
+        )
 
     def _solution(self, **kwargs: Any) -> Any:
         self.calls.append(("get_solution_data", (), kwargs))
