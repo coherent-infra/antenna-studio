@@ -6,7 +6,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Documentation site (Material for MkDocs, published to GitHub Pages by a new `Docs` workflow):
+- Documentation site (built with Zensical, published to GitHub Pages by a new `Docs` workflow):
   getting started, the desktop app, configuration, Python use and troubleshooting, plus a command
   reference and one page per antenna type (method and references, extra parameters, a worked
   example with a drawing, tuning and HFSS status), generated from the code by

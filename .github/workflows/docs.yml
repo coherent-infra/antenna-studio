@@ -26,9 +26,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - name: Build the site in strict mode, so broken links and anchors fail
-        run: uv run --no-project --with "mkdocs-material==9.8.2" mkdocs build --strict
-        env:
-          NO_MKDOCS_2_WARNING: "1"
+        run: uv run --no-project --with "zensical==0.1.6" zensical build --strict
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:

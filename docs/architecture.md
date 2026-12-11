@@ -26,7 +26,7 @@ the rules that keep the code testable.
 | Reports | Jinja2 templates, Matplotlib figures |
 | AI assistant (optional) | `anthropic` SDK, API key in the OS keychain via `keyring` |
 | Quality | ruff, mypy, pytest, pre-commit, GitHub Actions |
-| Docs | MkDocs Material |
+| Docs | Zensical |
 
 ## Layers
 

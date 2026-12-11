@@ -1,3 +1,4 @@
+# Built with Zensical (https://zensical.org), which reads this MkDocs-format file.
 site_name: Antenna Studio
 site_description: Design, build, tune and document antennas in Ansys HFSS, starting from a frequency and a substrate.
 site_url: https://coherent-infra.github.io/antenna-studio/
@@ -71,7 +72,7 @@ nav:
   - Project:
       - Roadmap: roadmap.md
       - Architecture: architecture.md
-      - Developer guide: dev/index.md
+      - Developer guide: development.md
 plugins:
   - search
 validation:

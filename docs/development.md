@@ -5,8 +5,8 @@ How to add an antenna, run AEDT integration tests and cut a release.
 ## Documentation site
 
 The site at [coherent-infra.github.io/antenna-studio](https://coherent-infra.github.io/antenna-studio/)
-is built from `docs/` with [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) and
-published by the `Docs` workflow (`.github/workflows/docs.yml`) on every push to `main` that
+is built from `docs/` with [Zensical](https://zensical.org) (configured in `mkdocs.yml`, which it
+reads) and published by the `Docs` workflow (`.github/workflows/docs.yml`) on every push to `main` that
 changes it. Pull requests build it in strict mode, so a broken link or anchor fails the check.
 
 Some pages come from the code, so they cannot drift from it: the command reference
@@ -22,7 +22,7 @@ A test fails while a generated page is out of date. To preview the site:
 
 ```bash
 pip install -e ".[docs]"
-mkdocs serve                          # http://127.0.0.1:8000
+zensical serve                        # http://127.0.0.1:8000
 ```
 
 One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**.

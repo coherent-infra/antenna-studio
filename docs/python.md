@@ -58,5 +58,5 @@ log, `result.json` and report; `summary` is what `result.json` holds.
 
 A new antenna type is one sub-package that implements `AntennaDefinition`: synthesis, a model and
 a tuner. Third-party packages can register their own through the `antenna_studio.antennas` entry
-point, without changing Antenna Studio. The [developer guide](dev/index.md) and
+point, without changing Antenna Studio. The [developer guide](development.md) and
 [architecture](architecture.md) pages describe the contract.
