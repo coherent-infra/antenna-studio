@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Added
 - Material options. Conductors can be a real metal (`--conductor copper`, or silver, gold,
   aluminium, brass, or a conductivity in S/m) instead of a perfect conductor, so conductor loss
