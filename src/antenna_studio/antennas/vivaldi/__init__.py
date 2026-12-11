@@ -31,12 +31,12 @@ class VivaldiAntenna(AntennaDefinition):
 
     def tuner(self, request: DesignRequest, model: Model) -> ShapeTuner:
         # size for the lower edge, then the flare shape for the match across f0 .. 3 f0. The
-        # synthesized flare is too small for a lower edge at f0 on FR4 (HFSS: about 3 GHz for 2.4),
-        # so the size may double; 2x is the largest that solved within the Ansys Student licence.
+        # synthesized size puts the edge near f0 on FR4 (HFSS); much larger boards exceed the mesh
+        # limit of the Ansys Student licence, so the size stays within 0.8 to 1.15 of it.
         return ShapeTuner(
             f0_ghz=request.f0_ghz,
             scale_var="viv_s",
-            scale_range=(0.7, 2.0),
+            scale_range=(0.8, 1.15),
             max_iter=20,
             shape=(
                 ShapeVar("rn", 1.5, 9.0, 0.25),

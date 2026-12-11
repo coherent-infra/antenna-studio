@@ -47,7 +47,7 @@ def test_a_narrow_notch_does_not_split_the_band() -> None:
 
 
 class FakeVivaldi:
-    """Cutoff 3.0 GHz / scale; in-band level set by how far the shape is from its best."""
+    """Cutoff 2.6 GHz / scale; in-band level set by how far the shape is from its best."""
 
     def __init__(self) -> None:
         self.v: dict[str, float] = {}
@@ -57,8 +57,8 @@ class FakeVivaldi:
 
     def solve(self) -> PortResponse:
         v = self.v
-        level = -14.0 + 40 * ((v["rn"] - 7.0) / 6) ** 2 + 8 * (v["vk"] - 1.3) ** 2 + 20 * (v["rin"] - 0.7) ** 2
-        return PortResponse(F, _curve(3.0 / v["viv_s"], level))
+        level = -14.0 + 40 * ((v["rn"] - 8.0) / 6) ** 2 + 8 * (v["vk"] - 1.3) ** 2 + 20 * (v["rin"] - 0.6) ** 2
+        return PortResponse(F, _curve(2.6 / v["viv_s"], level))
 
 
 def test_shape_tuner_reaches_the_band() -> None:
@@ -70,7 +70,7 @@ def test_shape_tuner_reaches_the_band() -> None:
     start = {k: model.variable(k).value for k in tuner.knobs}
     res = tuner.run(FakeVivaldi(), start)
     assert res.success, res.message
-    assert res.values["viv_s"] > 1.2  # the cutoff had to come down from 3.0 GHz
+    assert res.values["viv_s"] > 1.05  # the cutoff had to come down from 2.6 GHz
     assert res.values["rn"] > start["rn"]
     assert res.solves <= tuner.max_iter + 1
 
@@ -79,7 +79,7 @@ class MeshLimitedVivaldi(FakeVivaldi):
     """As FakeVivaldi, but a long taper on a large board is over the mesh limit."""
 
     def solve(self) -> PortResponse:
-        if self.v["viv_s"] > 1.3 and self.v["vk"] > 1.1:
+        if self.v["viv_s"] > 1.1 and self.v["vk"] > 1.1:
             raise SolverError("Mesh size is greater than the limit for simulation")
         return super().solve()
 
@@ -92,8 +92,8 @@ def test_a_failed_trial_solve_is_a_rejected_move() -> None:
     start = {k: model.variable(k).value for k in tuner.knobs}
     res = tuner.run(MeshLimitedVivaldi(), start)  # must not raise
     v = res.values
-    assert not (v["viv_s"] > 1.3 and v["vk"] > 1.1)  # the result is a state that solved
-    assert v["viv_s"] > 1.2
+    assert not (v["viv_s"] > 1.1 and v["vk"] > 1.1)  # the result is a state that solved
+    assert res.solves > 5  # it went on tuning after the refused solves
 
 
 class FakeBsfa:

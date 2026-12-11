@@ -250,7 +250,7 @@ def test_cli_tune_and_list(fake_aedt: dict[str, Any], tmp_path: Path, sketch_ant
     assert "HFSS" in listing.output
     rows = {line.split()[0]: line.split() for line in listing.output.splitlines()[2:] if line.strip()}
     assert "verified" in rows["patch"]
-    assert "unverified" in rows["vivaldi"]
+    assert "verified" in rows["vivaldi"]
     assert "verified" not in rows["sketch"] and "unverified" not in rows["sketch"]
 
 
@@ -312,13 +312,16 @@ def test_student_mesh_limit_is_explained(tmp_path: Path) -> None:
         AedtSolver(Failing(), _patch_model(), batch_log=log).solve()
 
 
-def test_runs_report_their_verification(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
+def test_runs_report_their_verification(
+    fake_aedt: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     settings = load_settings(None, projects={"dir": tmp_path})
     res = workflows.run(registry.get("patch").request(f0=2.4, substrate="FR4", h=1.6), settings, mode="build")
     summary = json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))
     assert summary["verification"]["status"] == "verified"
     assert "not been verified" not in (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
 
+    monkeypatch.delitem(verification.RECORDS, "vivaldi")  # every type is verified: pretend one is not
     req = registry.get("vivaldi").request(f0=2.4, substrate="FR4", h=1.6)
     res = workflows.run(req, settings, mode="build")
     summary = json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))

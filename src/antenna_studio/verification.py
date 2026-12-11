@@ -71,12 +71,11 @@ RECORDS: dict[str, Verification] = {
         ),
         Verification(
             "vivaldi",
-            "unverified",
-            "builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10) but misses its targets: on FR4 "
-            "1.6 mm at 2.4 GHz the synthesized flare is too small (lower -10 dB edge about 3 GHz even at 2x "
-            "size), and the best shape covers about 76% of 2.4-7.2 GHz with a worst in-band point of -7.5 dB "
-            "(targets 90% and -8 dB). Larger boards exceed the Student mesh limit; it needs a full licence "
-            "or a wider flare in the synthesis.",
+            "verified",
+            "AEDT 2025 R2 Student, 2026-12-11: FR4 1.6 mm, 2.4 GHz, as synthesized (1 solve): S11 at most "
+            "-10 dB from 1.68 to 7.92 GHz (100% of 2.4-7.2 GHz), worst -11.3 dB, peak gain 7.9 dBi; the "
+            "same on a finer mesh (20 passes, delta S 0.01). RO4003C 0.813 mm, 3.1 GHz (1 solve): edge "
+            "3.04 GHz, 99% of 3.1-9.3 GHz, worst -9.8 dB",
         ),
         Verification(
             "bsfa",

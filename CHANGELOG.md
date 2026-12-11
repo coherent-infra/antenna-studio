@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Vivaldi: confirmed in HFSS. Each arm's outer edge now rises along a quarter ellipse over the
+  first 30 % of the taper (broad arms, where the exponential outer edge left thin curved arms and
+  the band near -5 dB); the ground strip at the feed is twice the feed width instead of three
+  times; the feed section and the flare are longer (0.3 guided wavelength; about 2 lambda0 k by
+  1.2 lambda0 k). On FR4 at 2.4 GHz the synthesized antenna meets its targets without tuning:
+  S11 at most -10 dB from 1.68 to 7.92 GHz. The tuner's size range is now 0.8 to 1.15.
+
 ## [0.3.4] - 2026-12-11
 
 ### Added

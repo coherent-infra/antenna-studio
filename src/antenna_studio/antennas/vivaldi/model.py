@@ -2,10 +2,12 @@
 
 Two exponentially flared arms on opposite faces of the board, opening along +x. The top arm
 (z = sub_h) starts as the 50 ohm strip, the bottom arm (z = 0) as a wider ground strip; after a
-straight feed section ``xs`` each flares over the taper length to the half aperture: the outer
-edge climbs to +A (top) / -A (bottom), the inner edge crosses over to the far side, reaching
-``rin`` A. Each edge follows (exp(rn u) - 1) / (exp(rn) - 1), u = 0..1, drawn as ``SEGMENTS``
-straight pieces.
+straight feed section ``xs`` each flares over the taper length to the half aperture. The inner
+(slot) edge crosses over to the far side, reaching ``rin`` A along (exp(rn u) - 1) / (exp(rn) - 1),
+u = 0..1. The outer edge climbs to +A (top) / -A (bottom) along a quarter ellipse over the first
+``OUTER_RISE`` of the taper and then runs straight, so each arm is a broad lobe: in HFSS that
+matched FR4 from the cutoff up, where an exponential outer edge (a thin curved arm) left the
+whole band near -5 dB. Edges are drawn as ``SEGMENTS`` straight pieces.
 
 Tuning variables (dimensionless): ``viv_s`` scales the whole flare (sets the lower cutoff),
 ``rn`` the opening rate, ``vk`` the taper length, ``rin`` the inner/outer aperture ratio.
@@ -14,18 +16,27 @@ The lumped port sits across the board at x = 0, from the bottom strip to the top
 
 from __future__ import annotations
 
+import math
+
 from antenna_studio.antennas._common import substrate_material
 from antenna_studio.core.geometry import Box, LumpedPort, Model, Point, Polygon, Rectangle, SolvePlan, Variable
 from antenna_studio.core.models import SubstrateSpec, SynthesisResult
 
 SEGMENTS = 24
 BAND_FACTOR = 3.0  # the band is f0 to 3 f0
+OUTER_RISE = 0.3  # the outer edge reaches the full aperture over this fraction of the taper
 VL = "(viv_s*vk*taper0)"
 VA = "(viv_s*ap0)"
 
 
 def _shape(u: float) -> str:
     return f"((exp(rn*{u:.5f}) - 1)/(exp(rn) - 1))"
+
+
+def _outer(u: float) -> str:
+    """Outer-edge rise, 0..1: a quarter ellipse over the first OUTER_RISE of the taper, then flat."""
+    t = min(u / OUTER_RISE, 1.0)
+    return f"{math.sqrt(1 - (1 - t) ** 2):.5f}"
 
 
 def _x(u: float) -> str:
@@ -38,7 +49,7 @@ def arm_points(top: bool) -> tuple[Point, ...]:
     w = "feed_w/2" if top else "gnd_w/2"
     sign = "" if top else "-"
     start: list[Point] = [(0, f"{sign}(-{w})", z), (0, f"{sign}({w})", z)]
-    outer: list[Point] = [(_x(u), f"{sign}({w} + ({VA} - {w})*{_shape(u)})", z) for u in us]
+    outer: list[Point] = [(_x(u), f"{sign}({w} + ({VA} - {w})*{_outer(u)})", z) for u in us]
     inner: list[Point] = [(_x(u), f"{sign}(-{w} + (rin*{VA} + {w})*{_shape(u)})", z) for u in reversed(us)]
     return tuple(start + outer + inner)
 

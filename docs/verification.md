@@ -11,13 +11,14 @@ solve. This page says which, and how to confirm the rest.
 
 `antenna-studio list` shows the same status, and `antenna-studio list --json` lists it per variant.
 
-## Why some variants are unverified
+## The Ansys Student mesh limit
 
-The maintainers currently test with **Ansys Electronics Desktop Student**, which caps the mesh
-HFSS may solve. Large models, such as the 1x4 patch array (about 66,000 mesh elements at 2.4 GHz on
-FR4), build correctly but stop with "Mesh size ... is greater than the limit for simulation in
-Ansys Electronics Desktop Student". Antenna Studio reports that limit by name. The model itself is
-complete: anyone with a full HFSS licence can solve it.
+Every variant below is currently verified. The maintainers test with **Ansys Electronics Desktop
+Student**, which caps the mesh HFSS may solve, so each case was chosen to fit within it. A larger
+design (a lower frequency on a thick board, or a much bigger array) can still stop with "Mesh size
+... is greater than the limit for simulation in Ansys Electronics Desktop Student". Antenna Studio
+reports that limit by name. The model itself is complete: anyone with a full HFSS licence can
+solve it.
 
 ## Status
 
@@ -40,7 +41,7 @@ complete: anyone with a full HFSS licence can solve it.
 | `yagi-wire` | verified | AEDT 2025 R2 Student, 2026-12-09: 3 directors, 2.4 GHz; 2 solves, 2.414 GHz, S11 -24.3 dB |
 | `yagi-printed` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 3 directors, 2.4 GHz; 3 solves, 2.409 GHz, S11 -15.3 dB |
 | `bsfa` | verified | AEDT 2025 R2 Student, 2026-12-11: FR4 1.6 mm, 5.5 GHz notch, band from 3.1 GHz; 2 solves, notch at 5.511 GHz with S11 -4.9 dB there (above -10 dB only from 5.37 to 5.80 GHz); S11 -18.7 dB at 4.4 GHz and -21.6 dB at 6.6 GHz, and at most -10 dB everywhere else from 3.1 to 8.25 GHz; peak gain 2.9 dBi |
-| `vivaldi` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10) but misses its targets: on FR4 1.6 mm at 2.4 GHz the synthesized flare is too small (lower -10 dB edge about 3 GHz even at 2x size), and the best shape covers about 76% of 2.4-7.2 GHz with a worst in-band point of -7.5 dB (targets 90% and -8 dB). Larger boards exceed the Student mesh limit; it needs a full licence or a wider flare in the synthesis. |
+| `vivaldi` | verified | AEDT 2025 R2 Student, 2026-12-11: FR4 1.6 mm, 2.4 GHz, as synthesized (1 solve): S11 at most -10 dB from 1.68 to 7.92 GHz (100% of 2.4-7.2 GHz), worst -11.3 dB, peak gain 7.9 dBi; the same on a finer mesh (20 passes, delta S 0.01). RO4003C 0.813 mm, 3.1 GHz (1 solve): edge 3.04 GHz, 99% of 3.1-9.3 GHz, worst -9.8 dB |
 | `lpda` | verified | AEDT 2025 R2 Student, 2026-12-10: 1-2 GHz; 2 solves, 92% of the band below -10 dB from 0.90 GHz, worst in-band point -6.1 dB |
 | `slot` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 6 solves, 2.423 GHz, S11 -30.6 dB (-23.8 dB at 2.400 GHz) |
 | `horn` | verified | AEDT 2025 R2 Student, 2026-12-10: 10 GHz, WR-90, 15 dBi target; 2 solves, peak gain 15.37 dBi, S11 -20.3 dB at f0 |

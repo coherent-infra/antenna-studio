@@ -16,6 +16,9 @@ Antipodal exponential taper; tuned for the lower cutoff and coverage of f0 to 3 
 Antipodal Vivaldi: two exponentially flared arms, one on each face of the substrate.
 
 `f0` is the lower edge of the band; the target band is f0 to 3·f0. Radiation goes along +X.
+The sizes come from HFSS (FR4 at 2.4 GHz, RO4003C at 3.1 GHz): a flare about 2 lambda0 k long
+and 1.2 lambda0 k wide, a feed section 0.3 guided wavelength long and a ground strip only twice
+the feed width put the -10 dB band edge at or below f0 and keep S11 under -10 dB up to 3 f0.
 
 ## Extra parameters
 
@@ -33,14 +36,14 @@ antenna-studio synth vivaldi --f0 2.4GHz --substrate FR4 --h 1.6mm
 |---|---:|
 | wavelength | 124.9 mm |
 | feed_width | 3.059 mm |
-| gnd_strip | 9.177 mm |
-| feed_len | 10.27 mm |
-| taper_len | 97.45 mm |
-| half_aperture | 29.23 mm |
-| inner_half_ap | 23.39 mm |
-| rate_rn | 4.5 |
-| board_L | 107.7 mm |
-| board_W | 62.47 mm |
+| gnd_strip | 6.118 mm |
+| feed_len | 20.54 mm |
+| taper_len | 197.8 mm |
+| half_aperture | 59.44 mm |
+| inner_half_ap | 44.58 mm |
+| rate_rn | 5.6 |
+| board_L | 218.4 mm |
+| board_W | 122.9 mm |
 
 ## Tuning
 
@@ -54,4 +57,4 @@ antenna-studio tune vivaldi --f0 2.4GHz --substrate FR4 --h 1.6mm
 
 | Variant | Status | Verifying run, or what is missing |
 |---|---|---|
-| `vivaldi` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10) but misses its targets: on FR4 1.6 mm at 2.4 GHz the synthesized flare is too small (lower -10 dB edge about 3 GHz even at 2x size), and the best shape covers about 76% of 2.4-7.2 GHz with a worst in-band point of -7.5 dB (targets 90% and -8 dB). Larger boards exceed the Student mesh limit; it needs a full licence or a wider flare in the synthesis. |
+| `vivaldi` | verified | AEDT 2025 R2 Student, 2026-12-11: FR4 1.6 mm, 2.4 GHz, as synthesized (1 solve): S11 at most -10 dB from 1.68 to 7.92 GHz (100% of 2.4-7.2 GHz), worst -11.3 dB, peak gain 7.9 dBi; the same on a finer mesh (20 passes, delta S 0.01). RO4003C 0.813 mm, 3.1 GHz (1 solve): edge 3.04 GHz, 99% of 3.1-9.3 GHz, worst -9.8 dB |
