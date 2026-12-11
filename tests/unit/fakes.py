@@ -45,7 +45,7 @@ class FakeHfss:
             unite=self._rec("unite"),
             create_air_region=self._rec("create_air_region", SimpleNamespace(name="Region")),
         )
-        self.post = SimpleNamespace(get_solution_data=self._solution)
+        self.post = SimpleNamespace(get_solution_data=self._solution, create_report=self._rec("create_report"))
         self._create_boundary = self._rec("_create_boundary")  # lumped RLC elements
 
     def _rec(self, name: str, ret: Any = True) -> Any:

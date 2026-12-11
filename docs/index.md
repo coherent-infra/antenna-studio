@@ -13,6 +13,7 @@ clusters, and as a Python library.
 
 | If you want to | Read |
 |---|---|
+| Download the Windows installer or the pip package | [Download](download.md) |
 | Install it and design a first antenna | [Getting started](getting-started.md) |
 | Use the desktop app | [Desktop app](desktop-app.md) |
 | Script runs or use a cluster | [Command reference](cli.md) and [Configuration](configuration.md) |

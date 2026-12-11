@@ -372,3 +372,41 @@ def test_assistant_shows_errors_in_the_conversation(
     settle(app, lambda: not page.busy)
     assert page.status.text() == "Not answered" and page.messages[-1] == ("note", "connection reset")
     assert page.send_btn.isEnabled()
+
+
+# ------------------------------------------------------------------ the new-version notice
+def test_update_banner_shows_a_newer_release(window: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from antenna_studio import updates
+    from antenna_studio.gui import updates as gui_updates
+
+    assert window.banner.isHidden()  # tests never check online (conftest)
+    rel = updates.Release("9.0.0", "https://example.invalid/page", "https://example.invalid/a.msi")
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    window.banner.show_release(rel)
+    assert not window.banner.isHidden()
+    assert "9.0.0 is available" in window.banner.text.text()
+    assert "pip install -U" in window.banner.text.text() and window.banner.download.isHidden()
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    window.banner.show_release(rel)
+    assert not window.banner.download.isHidden()
+    assert gui_updates.download_link(rel) == "https://example.invalid/a.msi"
+    window.banner.later.click()
+    assert window.banner.isHidden()
+
+
+def test_settings_check_now(window: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from antenna_studio import updates
+
+    page = window.settings
+    monkeypatch.setattr(updates, "latest_release", lambda timeout=6.0: None)
+    page._check_now()
+    assert "Could not reach GitHub" in page.update_state.text()
+    monkeypatch.setattr(updates, "latest_release", lambda timeout=6.0: updates.Release("0.0.1", "p", None))
+    page._check_now()
+    assert "latest version" in page.update_state.text()
+    monkeypatch.setattr(updates, "latest_release", lambda timeout=6.0: updates.Release("99.0", "p", None))
+    page._check_now()
+    assert "99.0 is available" in page.update_state.text() and not window.banner.isHidden()
+    assert page.check_updates.isChecked() is False  # the tests' environment turns the start check off

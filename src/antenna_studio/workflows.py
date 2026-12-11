@@ -384,6 +384,7 @@ def run(
     from antenna_studio.solver.aedt import compat, discovery
     from antenna_studio.solver.aedt.backend import AedtSolver
     from antenna_studio.solver.aedt.render import check_tunable, render
+    from antenna_studio.solver.aedt.reports import add_result_plots
     from antenna_studio.solver.aedt.session import AedtSession, SessionOptions
 
     if mode not in ("build", "solve", "tune"):
@@ -445,6 +446,8 @@ def run(
                         result.peak_gain_dbi = solver.peak_gain_db()
                     except Exception as e:  # the gain is a report figure, never a reason to fail the run
                         log.warning("could not read the peak gain: %s", e)
+            add_result_plots(hfss, model, tuner.knobs if tuner is not None and mode != "build" else ())
+            session.save()
         if result.response is not None:
             title = f"{antenna.label}, {request.f0_ghz:g} GHz" + (" (tuned)" if result.tune else "")
             result.files.append(save_s11_plot(result.response, request.f0_ghz, ctx.out_dir / "s11.png", title))
@@ -585,6 +588,7 @@ def run_custom(
     from antenna_studio.solver.aedt import compat, discovery
     from antenna_studio.solver.aedt.backend import AedtSolver
     from antenna_studio.solver.aedt.render import render
+    from antenna_studio.solver.aedt.reports import add_result_plots
     from antenna_studio.solver.aedt.session import AedtSession, SessionOptions
 
     if mode not in ("build", "solve", "tune"):
@@ -641,7 +645,8 @@ def run_custom(
                     result.peak_gain_dbi = solver.peak_gain_db()
                 except Exception as e:  # the gain is a report figure, never a reason to fail the run
                     log.warning("could not read the peak gain: %s", e)
-                session.save()
+            add_result_plots(hfss, model, tuner.knobs if tuner is not None and mode != "build" else ())
+            session.save()
         if result.response is not None:
             title = f"{design.spec.name}, {design.spec.f0:g} GHz" + (" (tuned)" if result.tune else "")
             result.files.append(save_s11_plot(result.response, design.spec.f0, ctx.out_dir / "s11.png", title))

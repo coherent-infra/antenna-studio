@@ -44,6 +44,10 @@ class ReportSettings(BaseModel):
     open_browser: bool = True
 
 
+class UpdateSettings(BaseModel):
+    check: bool = Field(True, description="the desktop app asks GitHub at start whether a newer version is out")
+
+
 class _TomlSource(PydanticBaseSettingsSource):
     def __init__(self, settings_cls: type[BaseSettings], path: Path | None) -> None:
         super().__init__(settings_cls)
@@ -67,6 +71,7 @@ class Settings(BaseSettings):
     reports: ReportSettings = ReportSettings()
     assistant: AssistantSettings = AssistantSettings()
     materials: MaterialOptions = MaterialOptions()  # the default for every run; CLI options override it
+    updates: UpdateSettings = UpdateSettings()
 
     @classmethod
     def settings_customise_sources(

@@ -21,6 +21,12 @@ def _hide_installed_aedt(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
         monkeypatch.delenv(name)
 
 
+@pytest.fixture(autouse=True)
+def _no_update_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The desktop app's new-version check would ask GitHub; tests never go online."""
+    monkeypatch.setenv("ANTENNA_STUDIO_UPDATES__CHECK", "false")
+
+
 @pytest.fixture
 def sketch_antenna(monkeypatch: pytest.MonkeyPatch) -> object:
     """Registers a synthesis-only antenna (no solver model) for one test, like a third-party plug-in."""

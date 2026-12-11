@@ -18,6 +18,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   **Open in HFSS** button on the desktop app's run panel and Runs page. AEDT starts on its own
   with the run's saved project and solved results, ready to inspect or edit, even when the run
   hid AEDT. A project another AEDT has open already is not opened twice.
+- Result plots in the HFSS project. Every run adds S11, input impedance, a Smith chart and VSWR,
+  plus a 2D gain pattern (full E- and H-plane cuts) and a 3D gain plot when the model has a far
+  field, coupling for two-port models, and boresight gain over frequency when the sweep keeps
+  fields. A tuned run adds "S11 every tuning step": every solved step stays in the project, so the
+  tuning history can be compared in HFSS. A build's plots fill in once it is solved in HFSS.
+- New-version notice: the desktop app checks GitHub at start and shows a banner when a newer
+  release is out, with the installer (installed app) or the pip command. It sends nothing about
+  the user; turn it off or check by hand on the Settings page (`[updates] check`).
+- A download page on the documentation site, with a link that always gives the newest Windows
+  installer (each release now also carries `antenna-studio-windows.msi`).
 - The board catalogue records where its values are quoted: 1 GHz for FR4, 10 GHz for the Rogers
   laminates.
 

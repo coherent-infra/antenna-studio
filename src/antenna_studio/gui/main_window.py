@@ -22,6 +22,7 @@ from antenna_studio.gui.pages.design import DesignPage
 from antenna_studio.gui.pages.project import ProjectPage
 from antenna_studio.gui.pages.runs import RunsPage
 from antenna_studio.gui.pages.settings import SettingsPage
+from antenna_studio.gui.updates import UpdateBanner, UpdateChecker
 from antenna_studio.gui.widgets import JobBridge, label
 
 
@@ -71,12 +72,26 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(page)
         side.addStretch(1)
         lay.addWidget(sidebar)
-        lay.addWidget(self.stack, 1)
+        self.banner = UpdateBanner()
+        main = QWidget()
+        main_lay = QVBoxLayout(main)
+        main_lay.setContentsMargins(0, 0, 0, 0)
+        main_lay.setSpacing(0)
+        main_lay.addWidget(self.banner)
+        main_lay.addWidget(self.stack, 1)
+        lay.addWidget(main, 1)
         self.setCentralWidget(root)
         self.nav.button(0).setChecked(True)
         self.stack.currentChanged.connect(lambda i: self.nav.button(i).setChecked(True))
         self.statusBar().showMessage(self._aedt_status())
         self.assistant.spec_ready.connect(self._open_spec)
+        self.settings.update_found.connect(self.banner.show_release)
+        self.checker = UpdateChecker(self)
+        self.checker.done.connect(self.banner.show_release)
+        from antenna_studio.config.settings import load_settings
+
+        if load_settings(config_file).updates.check:
+            self.checker.start()
 
     def _open_spec(self, text: str) -> None:
         """A specification from the assistant opens, unsaved, in the Custom page."""

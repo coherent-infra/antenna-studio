@@ -181,6 +181,10 @@ def test_tune_run_end_to_end(fake_aedt: dict[str, Any], tmp_path: Path) -> None:
     log = (res.ctx.out_dir / "run.log").read_text(encoding="utf-8")
     assert "solve 1" in log and "run finished" in log
     assert fake_aedt["project"] == res.ctx.project_path
+    names = fake_aedt["hfss"].names()
+    plots = [k["plot_name"] for n, _, k in fake_aedt["hfss"].calls if n == "create_report"]
+    assert plots[0] == "S11" and plots[-1] == "S11 every tuning step"
+    assert names[-1] == "session.save"  # the plots are saved, also when AEDT stays open
     assert not logging.getLogger("antenna_studio").handlers or all(
         not isinstance(h, logging.FileHandler) for h in logging.getLogger("antenna_studio").handlers
     )
@@ -193,6 +197,8 @@ def test_build_run_draws_without_solving(fake_aedt: dict[str, Any], tmp_path: Pa
     assert res.response is None and res.tune is None
     assert "analyze_setup" not in fake_aedt["hfss"].names()
     assert fake_aedt["options"].non_graphical is False
+    plots = [k["plot_name"] for n, _, k in fake_aedt["hfss"].calls if n == "create_report"]
+    assert "S11" in plots and "S11 every tuning step" not in plots  # they fill in once solved in HFSS
     assert json.loads((res.ctx.out_dir / "result.json").read_text(encoding="utf-8"))["antenna"] == "patch"
 
 

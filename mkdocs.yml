@@ -39,6 +39,7 @@ markdown_extensions:
   - pymdownx.highlight
 nav:
   - Home: index.md
+  - Download: download.md
   - Getting started: getting-started.md
   - Using it:
       - Desktop app: desktop-app.md

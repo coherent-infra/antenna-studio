@@ -47,6 +47,7 @@ provider = "gemini"
 | `reports.open_browser` | `true` | open the HTML report when a run ends |
 | `materials.conductor` | `pec` | metal of every conductor: `pec` (lossless), `copper`, `silver`, `gold`, `aluminium`, `brass`, or a conductivity in S/m; see [Materials](materials.md) |
 | `materials.dispersive` | `false` | board εr and tan δ follow frequency (Djordjevic–Sarkar) instead of staying constant |
+| `updates.check` | `true` | the desktop app asks GitHub at start whether a newer version is out (it sends nothing about you); see [Download](download.md) |
 | `assistant.provider` | `anthropic` | `anthropic`, `openai`, `gemini` or `openai-compatible` |
 | `assistant.model` | the provider's default | model id |
 | `assistant.base_url` | none | endpoint address, for `openai-compatible` |

@@ -51,6 +51,8 @@ QPushButton#nav:checked {{ color: {ACCENT}; font-weight: 600; background: {ACCEN
 QLabel#title {{ font-size: 21px; font-weight: 600; }}
 QLabel#subtitle {{ color: {MUTED}; font-size: 12px; }}
 QFrame#card {{ background: #ffffff; border: 1px solid {RULE}; border-radius: 8px; }}
+QFrame#banner {{ background: {ACCENT_SOFT}; border-bottom: 1px solid {RULE}; }}
+QLabel#bannerText {{ color: {ACCENT_DARK}; font-size: 12.5px; font-weight: 500; }}
 QLabel#cardTitle {{ font-size: 13px; font-weight: 600; }}
 QLabel#hint, QLabel#note {{ color: {MUTED}; font-size: 11.5px; }}
 QLabel#error {{ color: {FAIL}; font-size: 12px; }}

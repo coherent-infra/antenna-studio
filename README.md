@@ -117,8 +117,9 @@ antenna-studio doctor
 | `gui` | the desktop app (PySide6 Essentials) |
 | `ai` | the AI design assistant (Anthropic, OpenAI and Google SDKs, keychain storage) |
 
-**Windows installer.** To use only the desktop app, download `antenna-studio-<version>-windows.msi`
-from the [latest release](https://github.com/coherent-infra/antenna-studio/releases/latest) and run it: it brings its own Python, PyAEDT and AI packages and
+**Windows installer.** To use only the desktop app, download the
+[latest installer](https://github.com/coherent-infra/antenna-studio/releases/latest/download/antenna-studio-windows.msi)
+(or see the [download page](https://coherent-infra.github.io/antenna-studio/download/)) and run it: it brings its own Python, PyAEDT and AI packages and
 adds Antenna Studio to the Start menu. It is not signed yet, so SmartScreen asks first: choose
 **More info**, then **Run anyway**. The `antenna-studio` command line is not included; install it
 with pip as above. AEDT 2022 R1 needs the pip install.
@@ -167,7 +168,7 @@ antenna-studio solve patch --f0 2.45GHz --substrate FR4 --h 1.6mm
 
 # Tune until it resonates at f0 with a good match; headless
 antenna-studio tune patch --f0 2.45GHz --substrate FR4 --h 1.6mm --no-gui
-antenna-studio open                                          # open the newest run's design in HFSS
+antenna-studio open                                          # open the newest run in HFSS, with its result plots
 
 # Tune your own HFSS project (on a copy; the original is never changed)
 antenna-studio tune-project my_antenna.aedt --list          # designs, variables, setups, ports

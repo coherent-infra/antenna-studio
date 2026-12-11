@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import antenna_studio
 from antenna_studio.config import paths
 from antenna_studio.config.settings import load_settings, save_settings
 from antenna_studio.core.models import MaterialOptions
@@ -28,6 +30,8 @@ CUSTOM_METAL = "other"
 
 
 class SettingsPage(QWidget):
+    update_found = Signal(object)  # updates.Release
+
     def __init__(self, config_file: Path | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("page")
@@ -99,6 +103,21 @@ class SettingsPage(QWidget):
         )
         lay.addWidget(mats)
 
+        upd = Card("Updates")
+        self.check_updates = QCheckBox("Check for a new version when the app starts")
+        check_now = QPushButton("Check now")
+        check_now.clicked.connect(self._check_now)
+        self.update_state = label("", "hint")
+        upd.body.addWidget(self.check_updates)
+        upd.body.addWidget(row(check_now, self.update_state))
+        upd.body.addWidget(
+            label(
+                "The check asks GitHub for the latest release. It sends nothing about you or your designs.",
+                "hint",
+            )
+        )
+        lay.addWidget(upd)
+
         ai = Card("AI design assistant")
         self.provider = QComboBox()
         self.model = QLineEdit()
@@ -146,6 +165,7 @@ class SettingsPage(QWidget):
         self.sigma.setValue((s.materials.conductivity or 5.8e7) / 1e6)
         self._metal_changed()
         self.dispersive.setChecked(s.materials.dispersive)
+        self.check_updates.setChecked(s.updates.check)
         self.provider.clear()
         for k, p in PROVIDERS.items():
             self.provider.addItem(p.label, k)
@@ -166,12 +186,25 @@ class SettingsPage(QWidget):
             conductor=self.sigma.value() * 1e6 if metal == CUSTOM_METAL else metal,
             dispersive=self.dispersive.isChecked(),
         )
+        s.updates.check = self.check_updates.isChecked()
         s.assistant.provider = self.provider.currentData()
         s.assistant.model = self.model.text().strip() or None
         s.assistant.base_url = self.base_url.text().strip() or None
         path = save_settings(s, self.config_file)
         self.saved.setText("Saved.")
         return path
+
+    def _check_now(self) -> None:
+        from antenna_studio import updates
+
+        rel = updates.latest_release()
+        if rel is None:
+            self.update_state.setText("Could not reach GitHub. Check your connection and try again.")
+        elif updates.is_newer(rel.version, antenna_studio.__version__):
+            self.update_state.setText(f"Version {rel.version} is available.")
+            self.update_found.emit(rel)
+        else:
+            self.update_state.setText(f"You have the latest version ({antenna_studio.__version__}).")
 
     def _metal_changed(self) -> None:
         metal = self.conductor.currentData()

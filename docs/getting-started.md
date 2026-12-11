@@ -16,7 +16,7 @@ Antenna Studio before installing HFSS.
 
 ### Windows installer: the desktop app only
 
-Download `antenna-studio-<version>-windows.msi` from the [latest release](https://github.com/coherent-infra/antenna-studio/releases/latest) and run it. It
+Download the installer from the [Download](download.md) page and run it. It
 installs the desktop app with its own Python, PyAEDT and the AI assistant's packages, adds
 **Antenna Studio** to the Start menu, and asks whether to install for you alone (no administrator
 rights needed) or for everyone. A newer installer replaces the older version.
@@ -113,6 +113,11 @@ antenna-studio open <run folder> # any run
 AEDT opens on its own, with the solved results, whether or not the run showed its window. The
 desktop app has an **Open in HFSS** button for the same thing. Changes you save there stay in that
 run's project.
+
+The project holds ready-made plots under **Results** in HFSS's Project Manager: S11, input
+impedance, a Smith chart, VSWR, the gain pattern (E- and H-plane) and a 3D gain plot. After a
+tune, **S11 every tuning step** shows every step the tuner solved, labelled with its dimensions.
+A build's plots fill in once you solve it in HFSS.
 
 ## Next steps
 

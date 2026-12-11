@@ -60,6 +60,7 @@ and folder. Open a run's report, its folder, or its design in HFSS (**Open in HF
 
 The AEDT installations found and the one to use, whether to run AEDT without its window, the
 projects folder, whether to open the report when a run ends, the materials (the conductors' metal
-and whether the board is dispersive, see [Materials](materials.md)), and the assistant's provider
+and whether the board is dispersive, see [Materials](materials.md)), whether to check for a new
+version at start (with **Check now**, see [Download](download.md)), and the assistant's provider
 and API key. They are saved to the same `config.toml` the command line reads (see
 [Configuration](configuration.md)).
