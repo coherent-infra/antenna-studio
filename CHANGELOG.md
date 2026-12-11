@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- U-slot patch: the probe now sits at the open end of the U, near the patch centre, and is thick
+  (radius about 0.37 of the board thickness), which keeps its inductance from spoiling the band;
+  the patch and U are 4.5 % wider. The recommended board is now 0.08 of a free-space wavelength
+  thick, and thinner boards get a note. The tuner's feed range follows the new position.
+- The U-slot patch is now verified in HFSS: on foam about 0.087 wavelength thick, at 5.8 and
+  2.4 GHz, it meets its 15 % band as synthesized, with about 7.5 dBi peak gain.
+
 ## [0.3.2] - 2026-12-11
 
 ### Changed

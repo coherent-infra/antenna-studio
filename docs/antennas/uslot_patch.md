@@ -24,7 +24,10 @@ on a thick board is what the slot's capacitance compensates. Two resonances then
   is half a wavelength in the effective medium, placed near the bottom of the band.
 
 The U sits on the patch's centre line with its base towards the lower edge and its arms open
-towards the upper edge; the probe is on the centre line between the arms. Lengths in mm.
+towards the upper edge; the probe is on the centre line at the open end of the arms, near the patch
+centre, where the input resistance is near 50 ohm. On a thick board the probe's inductance is what
+limits the band, so the probe is thick (radius about 0.37 h, a post or tube rather than an SMA pin).
+Lengths in mm.
 
 ## Extra parameters
 
@@ -44,21 +47,23 @@ antenna-studio synth uslot_patch --f0 5.8GHz --substrate "Rogers RT/duroid 5880"
 
 | Quantity | Value |
 |---|---:|
-| patch_W | 20.43 mm |
-| patch_L | 14.06 mm |
-| eps_eff | 1.954 |
-| fringe | 1.61 mm |
+| patch_W | 21.35 mm |
+| patch_L | 14.03 mm |
+| eps_eff | 1.96 |
+| fringe | 1.613 mm |
 | slot_width | 0.7753 mm |
-| slot_base | 10.22 mm |
-| slot_arm | 4.84 mm |
-| slot_base_y | 2.53 mm |
-| feed_frac | 0.35 |
-| feed_y | 4.728 mm |
-| probe_radius | 0.5169 mm |
+| slot_base | 10.68 mm |
+| slot_arm | 5.01 mm |
+| slot_base_y | 2.525 mm |
+| feed_frac | 1 |
+| feed_y | 7.535 mm |
+| probe_radius | 1.175 mm |
 | ground_margin | 9.525 mm |
-| h_recommended | 2.091 mm |
+| h_recommended | 4.135 mm |
 | band_low | 5.365 GHz |
 | band_high | 6.235 GHz |
+
+> U-slot: the board is thin for this technique (3.175 mm; about 4.1 mm, 0.08 of a wavelength, or more is recommended at 5.8 GHz). Expect a narrower band than 15%; a thick low-permittivity board (foam, PTFE) gives the wide band the U-slot is used for.
 
 ## Tuning
 
@@ -72,4 +77,4 @@ antenna-studio tune uslot_patch --f0 5.8GHz --substrate "Rogers RT/duroid 5880" 
 
 | Variant | Status | Verifying run, or what is missing |
 |---|---|---|
-| `uslot_patch` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): probe-fed on 3.175 mm RT/duroid 5880 at 5.8 GHz, the two modes sit near 4.9-5.1 GHz and 6.4-6.9 GHz and do not close up to one band with the slot and patch dimensions (best: -31 dB at 5.0 GHz, -10 dB from 4.91 to 5.10 GHz; target 5.37-6.24 GHz). The board is 0.061 lambda0 thick; the technique is usually used at about 0.08. |
+| `uslot_patch` | verified | AEDT 2025 R2 Student, 2026-12-11: on foam (er 1.07) about 0.087 lambda0 thick, as synthesized (1 solve each). 5.8 GHz on 4.5 mm: S11 <= -10 dB over 100 % of 5.365-6.235 GHz (5.28 GHz up), peak gain 7.6 dBi. 2.4 GHz on 10.8 mm: 98 % of 2.22-2.58 GHz, peak gain 7.5 dBi. Boards thinner than about 0.08 lambda0 give a narrower band (3.175 mm RT/duroid 5880 at 5.8 GHz: about 5 %), as the synthesis warns |

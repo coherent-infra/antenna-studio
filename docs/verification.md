@@ -26,7 +26,7 @@ complete: anyone with a full HFSS licence can solve it.
 |---|---|---|
 | `patch` | verified | AEDT 2025 R2 Student, 2026-12-09: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.408 GHz, S11 -16.5 dB |
 | `cp_patch` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, axial ratio 1.43 dB RHCP and S11 -13.5 dB at 2.400 GHz |
-| `uslot_patch` | unverified | builds, solves and tunes in AEDT 2025 R2 Student (2026-12-10): probe-fed on 3.175 mm RT/duroid 5880 at 5.8 GHz, the two modes sit near 4.9-5.1 GHz and 6.4-6.9 GHz and do not close up to one band with the slot and patch dimensions (best: -31 dB at 5.0 GHz, -10 dB from 4.91 to 5.10 GHz; target 5.37-6.24 GHz). The board is 0.061 lambda0 thick; the technique is usually used at about 0.08. |
+| `uslot_patch` | verified | AEDT 2025 R2 Student, 2026-12-11: on foam (er 1.07) about 0.087 lambda0 thick, as synthesized (1 solve each). 5.8 GHz on 4.5 mm: S11 <= -10 dB over 100 % of 5.365-6.235 GHz (5.28 GHz up), peak gain 7.6 dBi. 2.4 GHz on 10.8 mm: 98 % of 2.22-2.58 GHz, peak gain 7.5 dBi. Boards thinner than about 0.08 lambda0 give a narrower band (3.175 mm RT/duroid 5880 at 5.8 GHz: about 5 %), as the synthesis warns |
 | `patch_array-1x2` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 5 solves, 2.409 GHz, S11 -20.1 dB (-17.5 dB at 2.400 GHz) |
 | `patch_array-1x4` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 3 solves, 2.400 GHz, S11 -25.5 dB |
 | `mimo` | verified | AEDT 2025 R2 Student, 2026-12-10: FR4 1.6 mm, 2.4 GHz; 2 solves, 2.403 GHz, S11 -11.0 dB, worst S21 within 3% of f0 -24.6 dB |

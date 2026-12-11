@@ -16,7 +16,7 @@ from antenna_studio.core.results import PortResponse
 from antenna_studio.solver.aedt.render import check_tunable
 from antenna_studio.tuning.dual import DualResonanceTuner, resistance_peaks
 
-THICK = {"f0": "5.8GHz", "substrate": "Rogers RT/duroid 5880", "h": "3.175mm"}
+THICK = {"f0": "5.8GHz", "substrate": "Custom", "er": 1.07, "tand": 0.001, "h": "4.5mm"}  # foam, 0.087 lambda0
 
 
 def _layout(m: Model, values: dict[str, float]) -> None:
@@ -35,28 +35,33 @@ def _layout(m: Model, values: dict[str, float]) -> None:
     v = values
     inner_half = v["slot_ws"] / 2 - v["slot_t"]
     assert 2 * v["probe_r"] < inner_half  # the strip clears the arms
-    assert max(p[1] for p in u if abs(p[0]) <= inner_half + 1e-9) > 0  # the arms reach past the probe (y = 0)
+    assert min(ys_p) < 0 < max(ys_p)  # the probe (y = 0) is on the patch
     base_top = min(p[1] for p in u if abs(p[0]) <= inner_half + 1e-9)
     assert base_top < 0  # the probe is above the base
 
 
 def test_synthesis_places_two_resonances_around_f0_on_a_thick_board() -> None:
     notes: list[str] = []
-    d = synth_uslot_patch(5.8, 2.2, 3.175, notes=notes)
+    d = synth_uslot_patch(5.8, 1.07, 4.5, notes=notes)
     assert notes == []  # thick enough: no warning
-    assert d["patch_W_mm"] == pytest.approx(20.43, abs=0.02)  # the standard patch width
+    assert d["patch_W_mm"] == pytest.approx(1.045 * 25.403, abs=0.02)  # the standard width, 4.5 % wider
+    assert d["feed_frac"] == 1.0  # the probe at the U's open end
+    assert d["probe_radius_mm"] == pytest.approx(0.37 * 4.5)  # a thick probe on a thick board
     assert d["band_low_ghz"] == pytest.approx(5.365) and d["band_high_ghz"] == pytest.approx(6.235)
     assert d["slot_base_y_mm"] + d["slot_arm_mm"] < d["patch_L_mm"]
     # the slot path (two arms plus the base, less two widths): half a wavelength at 0.92 f0, calibrated
     path = 2 * d["slot_arm_mm"] + d["slot_base_mm"] - 2 * d["slot_width_mm"]
-    assert path * 2 * d["eps_eff"] ** 0.5 == pytest.approx(0.913 * 299.792458 / (0.92 * 5.8), rel=1e-6)
+    assert path * 2 * d["eps_eff"] ** 0.5 == pytest.approx(0.954 * 299.792458 / (0.92 * 5.8), rel=1e-6)
 
 
 def test_thin_or_high_permittivity_boards_get_a_note() -> None:
     notes: list[str] = []
     synth_uslot_patch(2.45, 4.4, 1.6, notes=notes)
     assert any("thin" in n for n in notes) and any("low-permittivity" in n for n in notes)
-    assert recommended_h_mm(2.45, 4.4) == pytest.approx(3.50, abs=0.01)
+    assert recommended_h_mm(2.45, 4.4) == pytest.approx(0.08 * 299.792458 / 2.45)  # 0.08 lambda0
+    notes = []
+    synth_uslot_patch(5.8, 2.2, 3.175, notes=notes)  # 0.061 lambda0: too thin for a wide band in HFSS
+    assert any("thin" in n for n in notes)
 
 
 def test_bandwidth_parameter_sets_the_tuned_band() -> None:
@@ -75,7 +80,7 @@ def test_model_is_drawn_from_the_probe_and_tunable() -> None:
     m = d.model(req)
     port = m.ports[0]
     assert port.start == (0, 0, 0)
-    assert m.points(m.shape("Probe"))[2][2] == pytest.approx(3.175)  # the strip reaches the patch
+    assert m.points(m.shape("Probe"))[2][2] == pytest.approx(4.5)  # the strip reaches the patch
     t = d.tuner(req, m)
     check_tunable(m, t.knobs)  # no knob moves the port
     _layout(m, {})
@@ -119,7 +124,7 @@ class TwoModes:
         v = self.vars
         f1 = self.k / (2 * v["slot_ls"] + v["slot_ws"] - 2 * self.t)
         f2 = self.k / (v["patch_L"] + 2 * self.dl)
-        r = 70 * (1.2 - v["feed_f"])  # ~50 ohm near feed_f = 0.5
+        r = 70 * (1.7 - v["feed_f"])  # ~50 ohm near feed_f = 1
         f = np.linspace(4.06, 7.54, 349)
         z = r / (1 + 1j * 9 * (f / f1 - f1 / f)) + r / (1 + 1j * 9 * (f / f2 - f2 / f)) + 1j * 0.0 * f
         return PortResponse.from_zin(f, z)

@@ -34,7 +34,7 @@ clusters, and as a Python library.
 
 ## Status
 
-Antenna Studio is in **alpha**. All 17 antenna types build, solve and tune in HFSS; 14 have been
+Antenna Studio is in **alpha**. All 17 antenna types build, solve and tune in HFSS; 15 have been
 confirmed in a real HFSS solve. The [HFSS verification](verification.md) page lists the run
 behind each result, and the [roadmap](roadmap.md) says what comes next.
 

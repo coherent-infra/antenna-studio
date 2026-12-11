@@ -38,8 +38,8 @@ clusters, and as a Python library.
 - **Reports that explain the design**: requirements, synthesis, tuning record and simulated
   performance, in HTML and Markdown.
 
-> **Status: alpha.** All 17 types build, solve and tune in HFSS. 14 have been confirmed in a real
-> HFSS solve; the U-slot patch, BSFA and Vivaldi tune but do not yet meet their targets.
+> **Status: alpha.** All 17 types build, solve and tune in HFSS. 15 have been confirmed in a real
+> HFSS solve; the BSFA and Vivaldi tune but do not yet meet their targets.
 > The [HFSS verification](https://github.com/coherent-infra/antenna-studio/blob/main/docs/verification.md)
 > page gives the run behind each result.
 

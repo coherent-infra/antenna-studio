@@ -9,7 +9,10 @@ on a thick board is what the slot's capacitance compensates. Two resonances then
   is half a wavelength in the effective medium, placed near the bottom of the band.
 
 The U sits on the patch's centre line with its base towards the lower edge and its arms open
-towards the upper edge; the probe is on the centre line between the arms. Lengths in mm.
+towards the upper edge; the probe is on the centre line at the open end of the arms, near the patch
+centre, where the input resistance is near 50 ohm. On a thick board the probe's inductance is what
+limits the band, so the probe is thick (radius about 0.37 h, a post or tube rather than an SMA pin).
+Lengths in mm.
 """
 
 from __future__ import annotations
@@ -20,15 +23,18 @@ from antenna_studio.constants import C_MM_GHZ
 
 PATCH_RATIO = 1.07  # patch-mode resonance / f0
 SLOT_RATIO = 0.92  # U-slot-mode resonance / f0
-FEED_FRAC = 0.35  # probe position from the base of the U towards the arm ends (tuned)
-THICK_LAMBDA = 0.06  # recommended h / (lambda0 / sqrt(er))
-# The half-wave path estimate puts the slot mode about 9 % too low: in HFSS (AEDT 2025 R2, 5.8 GHz on
-# 3.175 mm RT/duroid 5880) the slot mode came out at 0.84 f0 for a path designed for 0.92 f0.
-SLOT_PATH_K = 0.913
+FEED_FRAC = 1.0  # probe position from the base of the U towards the arm ends
+PROBE_H = 0.37  # probe radius / board thickness: keeps the probe's reactance down on a thick board
+THICK_LAMBDA = 0.08  # recommended h / lambda0 (Huynh and Lee; Weigand et al.)
+# Calibrated in HFSS (AEDT 2025 R2 Student, 2026-12-11) on 5.8 GHz, 4.5 mm foam (er 1.07): with the
+# probe at the U's open end, a patch and U 4.5 % wider than the closed-form estimates centre a 17 %
+# band (S11 <= -10 dB from 5.36 to 6.36 GHz) on f0.
+WIDTH_K = 1.045
+SLOT_PATH_K = 0.954
 
 
 def recommended_h_mm(f0_ghz: float, er: float) -> float:
-    return THICK_LAMBDA * C_MM_GHZ / f0_ghz / math.sqrt(er)
+    return THICK_LAMBDA * C_MM_GHZ / f0_ghz
 
 
 def _eps_eff(er: float, h: float, w: float) -> float:
@@ -52,14 +58,14 @@ def synth_uslot_patch(
     h_rec = recommended_h_mm(f0_ghz, er)
     if h_mm < h_rec:
         notes.append(
-            f"U-slot: the board is thin for this technique ({h_mm:g} mm; about {h_rec:.2g} mm or more is "
-            f"recommended at {f0_ghz:g} GHz for er = {er:g}). Expect a narrower band than {bw_pct:g}%; a thick "
-            "low-permittivity board (foam, PTFE) gives the wide band the U-slot is used for."
+            f"U-slot: the board is thin for this technique ({h_mm:g} mm; about {h_rec:.2g} mm, 0.08 of a "
+            f"wavelength, or more is recommended at {f0_ghz:g} GHz). Expect a narrower band than {bw_pct:g}%; a "
+            "thick low-permittivity board (foam, PTFE) gives the wide band the U-slot is used for."
         )
     if er > 4:
         notes.append("U-slot: a low-permittivity board (er below about 3) gives a much wider band.")
 
-    w = C_MM_GHZ / (2 * f0_ghz) * math.sqrt(2 / (er + 1))
+    w = WIDTH_K * C_MM_GHZ / (2 * f0_ghz) * math.sqrt(2 / (er + 1))
     eps = _eps_eff(er, h_mm, w)
     length = C_MM_GHZ / (2 * PATCH_RATIO * f0_ghz * math.sqrt(eps)) - 2 * _delta_l(eps, h_mm, w)
 
@@ -72,7 +78,7 @@ def synth_uslot_patch(
         ls = 0.92 * length - yb
         notes.append("U-slot: the slot arms were shortened to stay inside the patch; tuning sets their length.")
 
-    r_probe = min(0.65, 0.01 * lam0)  # an SMA centre pin, smaller at millimetre-wave
+    r_probe = PROBE_H * h_mm
     return {
         "patch_W_mm": w,
         "patch_L_mm": length,

@@ -9,7 +9,7 @@ tuned, and whether it has been confirmed in a real HFSS solve.
 |---|---|---|---|---|
 | [Patch](patch.md) | microstrip | required | verified | Inset-fed rectangular patch on a grounded slab; tuned for resonance and match. |
 | [CP Patch](cp_patch.md) | microstrip | required | verified | Square patch with two truncated corners and a quarter-wave feed; tuned for axial ratio and match. |
-| [U-slot Patch](uslot_patch.md) | microstrip | required | unverified | Probe-fed patch with a U-shaped slot on a thick, low-er board; tuned to match a band around f0. |
+| [U-slot Patch](uslot_patch.md) | microstrip | required | verified | Probe-fed patch with a U-shaped slot on a thick, low-er board; tuned to match a band around f0. |
 | [Patch Array](patch_array.md) | microstrip | required | verified | 1x2 or 1x4 inset-fed patches with a binary corporate microstrip feed. |
 | [MIMO](mimo.md) | microstrip | required | verified | Two inset-fed patches on one board; tuned for resonance, match and port isolation. |
 | [EBG Patch](ebg_patch.md) | microstrip | required | verified | Inset-fed patch framed by periodic square cells; tuned for resonance, match and gain. |

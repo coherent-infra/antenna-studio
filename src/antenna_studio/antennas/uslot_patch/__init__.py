@@ -53,7 +53,7 @@ class USlotPatchAntenna(AntennaDefinition):
                 TunedVar("slot_ls", 0.45 * v["slot_ls"], 0.92 * l_lo - yb, frequency=True),
                 TunedVar("slot_ws", ws_min, 0.85 * v["patch_W"], frequency=True),
                 TunedVar("patch_L", l_lo, 1.3 * length, frequency=True),
-                TunedVar("feed_f", 0.1, 0.85),
+                TunedVar("feed_f", 0.6, 1.0),
                 TunedVar("slot_t", 0.5 * t, 2 * t),
             ),
             band=(f0 * (1 - bw / 200), f0 * (1 + bw / 200)),
