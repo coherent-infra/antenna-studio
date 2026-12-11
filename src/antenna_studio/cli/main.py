@@ -60,6 +60,21 @@ def _fail(msg: str) -> typer.Exit:
     return typer.Exit(code=1)
 
 
+def _print_version(value: bool) -> None:
+    if value:
+        typer.echo(antenna_studio.__version__)
+        raise typer.Exit()
+
+
+@app.callback()
+def _root(
+    version: Annotated[
+        bool, typer.Option("--version", help="Print the version and exit.", callback=_print_version, is_eager=True)
+    ] = False,
+) -> None:
+    """Synthesise, build, tune and document antennas in Ansys HFSS."""
+
+
 @app.command("version")
 def version_cmd() -> None:
     """Print the version."""

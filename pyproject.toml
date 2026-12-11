@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Coherent Infrastructure Lab" }]
 keywords = ["antenna", "hfss", "aedt", "pyaedt", "electromagnetics", "rf", "microwave", "optimization"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
   "Intended Audience :: Telecommunications Industry",
   "Operating System :: Microsoft :: Windows",
@@ -77,6 +77,7 @@ packages = ["src/antenna_studio"]
 [tool.hatch.build.targets.sdist]
 # allow-list: only these paths are published in the source distribution
 only-include = ["src", "tests", "docs", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
+exclude = ["docs/images"]  # screenshots: the README loads them from GitHub
 
 [tool.uv]
 # The two AEDT extras pin incompatible PyAEDT versions on purpose: install one or the other.

@@ -82,6 +82,7 @@ QPushButton#primary:hover {{ background: {ACCENT_DARK}; color: #ffffff; }}
 QPushButton#primary:disabled {{ background: #a9c1d6; border-color: #a9c1d6; color: #ffffff; }}
 QPushButton#danger {{ color: {FAIL}; }}
 QPushButton#danger:hover {{ border-color: {FAIL}; }}
+QPushButton#danger:disabled {{ color: #a6aeb5; border-color: {RULE}; }}
 QCheckBox {{ font-size: 13px; spacing: 8px; }}
 QTableWidget {{ background: #ffffff; border: 1px solid {RULE}; border-radius: 8px; gridline-color: transparent;
     font-size: 12.5px; selection-background-color: {ACCENT_SOFT}; selection-color: {INK}; }}

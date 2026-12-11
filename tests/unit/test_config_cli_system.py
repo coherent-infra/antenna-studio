@@ -102,3 +102,11 @@ def test_cli_doctor_text_without_aedt(monkeypatch: pytest.MonkeyPatch, tmp_path:
     r = runner.invoke(app, ["doctor", "--config", str(tmp_path / "none.toml")])
     assert r.exit_code == 0
     assert "none found" in r.output
+
+
+def test_version_flag_and_command_agree() -> None:
+    import antenna_studio
+
+    for args in (["--version"], ["version"]):
+        r = runner.invoke(app, args)
+        assert r.exit_code == 0 and r.output.strip() == antenna_studio.__version__

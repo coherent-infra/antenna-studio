@@ -5,7 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+First release on PyPI.
+
 ### Added
+- Release workflow: a version tag publishes to PyPI through trusted publishing (no stored token);
+  running it by hand publishes to TestPyPI as a dry run. `antenna-studio --version`.
+- README: badges, screenshots of the desktop app, the command line and a design report, and an
+  install-extras table.
 - Closed-form synthesis (starting dimensions) for 17 antenna types: patch, CP patch, U-slot patch,
   patch array, MIMO, EBG patch, reconfigurable patch, rectenna, dipole, monopole, Yagi-Uda, BSFA,
   Vivaldi, LPDA, slot, horn and helix.
@@ -117,6 +125,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   Its synthesis reference values change accordingly.
 
 ### Fixed
+- The desktop app's disabled Cancel button no longer looks enabled.
+- The README's development setup no longer asks for all extras at once (the two AEDT extras conflict).
 - CP patch, slot and patch array: the small overlaps that join feed strips were written as plain
   numbers in HFSS expressions, which HFSS reads in metres, so the strips were drawn 100 mm too
   long (and the array's tees 100 mm out of place). They are now a model variable. The CP patch was
