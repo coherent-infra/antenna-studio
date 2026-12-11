@@ -89,7 +89,8 @@ jobs:
       - name: Build the installer (unsigned)
         shell: bash
         run: |
-          briefcase() { uv tool run --python 3.12 --from briefcase==0.4.8 briefcase "$@" windows --no-input; }
+          # the platform must follow the command directly: briefcase <command> windows [options]
+          briefcase() { uv tool run --python 3.12 --from briefcase==0.4.8 briefcase "$1" windows "${@:2}" --no-input; }
           briefcase create
           briefcase build
           briefcase package --adhoc-sign
