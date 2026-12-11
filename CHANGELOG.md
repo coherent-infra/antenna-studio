@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-11
+
 ### Changed
 - Vivaldi: confirmed in HFSS. Each arm's outer edge now rises along a quarter ellipse over the
   first 30 % of the taper (broad arms, where the exponential outer edge left thin curved arms and
