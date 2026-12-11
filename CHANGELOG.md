@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-11
+
 ### Added
 - Desktop app: a guided form on the Custom page, so a custom antenna can be described without
   learning the JSON format: basics and materials, variables, shapes, cuts and joins, and ports.
