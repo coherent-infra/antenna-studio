@@ -43,8 +43,6 @@ The installer is written to `dist\`. After changing the source, `briefcase updat
 
 Briefcase downloads its tools (the WiX toolset) into a folder under `%LOCALAPPDATA%`. If packaging fails with an `msiexec` error, set `BRIEFCASE_HOME` to another folder you can write to and run the commands again.
 
-A tag such as `v0.2.0` builds the installer in the release workflow and attaches it to that GitHub release.
-
 ## Signing
 
 The installer is not signed (`--adhoc-sign`), so Windows SmartScreen warns the first time it runs: choose **More info**, then **Run anyway**. Signing it needs a code-signing certificate; with one installed in the certificate store, package with the certificate's thumbprint instead:

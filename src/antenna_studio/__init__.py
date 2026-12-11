@@ -1,6 +1,6 @@
 """Antenna Studio: synthesise, build, tune and document antennas in a full-wave EM solver."""
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 from antenna_studio.core import registry
 from antenna_studio.core.models import DesignRequest, SynthesisResult

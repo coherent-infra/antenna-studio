@@ -6,7 +6,7 @@
 | **Build and tune** | Parametric HFSS models for every antenna, antenna-specific tuners, background job runner, CLI `build` / `tune` / `tune-project` | in progress: model layer, HFSS drawing and solving, `build` / `solve` / `tune`; every type builds and tunes; Vivaldi, BSFA, helix and U-slot patch tune but do not yet meet their targets; `tune-project` and the background job runner done |
 | **Reports and custom designs** | HTML / Markdown design reports, JSON specification for custom antennas, optional AI design assistant | done |
 | **Desktop app** | PySide6 app: designer, project tuner, assistant, live job console, settings | done: designer with live preview, background runs with live log and cancel, project tuner, custom specifications, assistant, run history and settings |
-| **1.0** | PyPI release, Windows installer, documentation site, finite-conductivity and dispersive-material options | in progress: released to PyPI; documentation site and Windows installer (0.2.0) done; material options, opening designs in HFSS with ready-made result plots, and a new-version notice (0.3.0) done; 1.0.0 next, after some use of 0.3.0 |
+| **1.0** | PyPI release, Windows installer, documentation site, finite-conductivity and dispersive-material options | in progress: released to PyPI; documentation site and Windows installer (0.2.0) done; material options and opening designs in HFSS (0.3.0), result plots in HFSS, a new-version notice and a download page (0.3.1) done; 1.0.0 next, after some use of 0.3.x |
 
 Known design work: the U-slot patch is now probe-fed on a thick, low-permittivity board and is
 tuned by placing its two modes together (Newton steps on measured sensitivities), but on 3.175 mm
