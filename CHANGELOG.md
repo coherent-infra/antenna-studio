@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-11
+
 ### Changed
 - Helix: the first quarter turn is now a flat strip just above the ground plane, a quarter-wave
   transformer from the helix's ~140 ohm to the 50 ohm port (Kraus's practical feed). The tuner
