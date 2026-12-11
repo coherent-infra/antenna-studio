@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 - Documentation site (built with Zensical, published to GitHub Pages by a new `Docs` workflow):
   getting started, the desktop app, configuration, Python use and troubleshooting, plus a command
