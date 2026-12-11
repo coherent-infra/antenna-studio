@@ -74,6 +74,26 @@ def test_errors_become_failed_jobs_with_their_message(runner: JobRunner) -> None
     assert c.state is JobState.FAILED and "exit code 3" in c.error
 
 
+def test_a_worker_that_cannot_start_fails_its_job_instead_of_hanging(
+    runner: JobRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from multiprocessing.context import SpawnProcess
+
+    def no_process(self: SpawnProcess) -> None:
+        raise FileNotFoundError("[WinError 3] The system cannot find the path specified")
+
+    monkeypatch.setattr(SpawnProcess, "start", no_process)
+    seen: list[Event] = []
+    runner.on_event = seen.append
+    job = runner.submit(double, 1)
+    assert job.state is JobState.FAILED
+    assert "could not start the run's worker process" in job.error and "WinError 3" in job.error
+    assert [e.kind for e in seen] == ["failed"]
+    assert not runner.busy
+    monkeypatch.undo()
+    assert runner.wait(runner.submit(double, 2).id, timeout=60).result == {"x": 4}  # the next job still runs
+
+
 def test_jobs_run_one_at_a_time_in_order(runner: JobRunner) -> None:
     first = runner.submit(until_cancelled)
     second = runner.submit(double, 1)

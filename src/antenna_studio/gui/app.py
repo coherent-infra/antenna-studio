@@ -8,15 +8,16 @@ from typing import Any
 
 def create_app(argv: list[str] | None = None) -> Any:
     """The QApplication with Antenna Studio's fonts and style (created once, reused if it exists)."""
-    from PySide6.QtGui import QFont
+    from PySide6.QtGui import QFont, QIcon
     from PySide6.QtWidgets import QApplication
 
-    from antenna_studio.assets import register_qt
+    from antenna_studio.assets import icons_dir, register_qt
     from antenna_studio.gui.theme import FALLBACK_FONTS, stylesheet
 
     existing = QApplication.instance()
     app = existing if isinstance(existing, QApplication) else QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("Antenna Studio")
+    app.setWindowIcon(QIcon(str(icons_dir() / "app.png")))
     family = register_qt()
     font = QFont(family, 10)
     font.setFamilies([family, *FALLBACK_FONTS])  # Poppins has no Greek: εr, tan δ, Ω come from the next font

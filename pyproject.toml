@@ -40,7 +40,7 @@ dependencies = [
 [project.optional-dependencies]
 aedt = ["pyaedt>=0.18"]          # current API (ansys.aedt.core); pip picks the newest release for your Python
 aedt-2022r1 = ["pyaedt>=0.6,<0.9"]   # older API, only for AEDT 2022 R1 on Windows; do not combine with "aedt"
-gui = ["PySide6>=6.6"]
+gui = ["PySide6-Essentials>=6.6"]  # QtCore, QtGui, QtWidgets: all the app uses (not WebEngine, QML ...)
 ai = ["anthropic>=2.20", "openai>=3.66", "google-genai>=3.9", "keyring>=24"]  # versions tested; anthropic 2.20 for server-side fallbacks
 docs = ["zensical>=0.1.6,<0.2"]
 dev = [
@@ -82,6 +82,30 @@ exclude = ["docs/images", "docs/antennas/img", "docs/assets"]  # pictures and fo
 [tool.uv]
 # The two AEDT extras pin incompatible PyAEDT versions on purpose: install one or the other.
 conflicts = [[{ extra = "aedt" }, { extra = "aedt-2022r1" }]]
+
+# Windows installer (packaging/windows/README.md). Briefcase bundles Python with the installed packages:
+# nothing is compiled, so PyAEDT and plugin antennas work as they do after a pip install.
+[tool.briefcase]
+project_name = "antenna-studio"
+bundle = "io.github.coherent-infra"
+version = "0.1.0"  # keep equal to antenna_studio.__version__ (a test checks)
+url = "https://coherent-infra.github.io/antenna-studio/"
+
+[tool.briefcase.app.antenna_studio_app]
+formal_name = "Antenna Studio"
+description = "Design, build, tune and document antennas in Ansys HFSS."
+icon = "packaging/windows/icon"
+sources = ["src/antenna_studio", "packaging/windows/antenna_studio_app"]
+cleanup_paths = ["**/PySide6/translations/*"]  # the app is English only
+# added to [project] dependencies: the gui, aedt and ai extras (a test checks they stay equal)
+requires = [
+  "PySide6-Essentials>=6.6",
+  "pyaedt>=0.18",
+  "anthropic>=2.20",
+  "openai>=3.66",
+  "google-genai>=3.9",
+  "keyring>=24",
+]
 
 [tool.ruff]
 line-length = 120

@@ -14,6 +14,21 @@ Antenna Studio before installing HFSS.
 
 ## Install
 
+### Windows installer: the desktop app only
+
+Download `antenna-studio-<version>-windows.msi` from the [latest release](https://github.com/coherent-infra/antenna-studio/releases/latest) and run it. It
+installs the desktop app with its own Python, PyAEDT and the AI assistant's packages, adds
+**Antenna Studio** to the Start menu, and asks whether to install for you alone (no administrator
+rights needed) or for everyone. A newer installer replaces the older version.
+
+The installer is not signed yet, so Windows SmartScreen warns the first time: choose **More info**,
+then **Run anyway**.
+
+It does not include the `antenna-studio` command line, and it bundles the current PyAEDT, so
+AEDT 2022 R1 is not supported through it. For either, install with pip as below.
+
+### With pip: the command line, the desktop app, or both
+
 Create a virtual environment, then install Antenna Studio with the parts you need:
 
 ```bash

@@ -3,6 +3,8 @@ name: Release
 # Pushing a tag such as v0.1.0 publishes that version to PyPI.
 # Running this workflow by hand (Actions > Release > Run workflow) publishes to TestPyPI instead, as a dry run.
 # Both use trusted publishing: PyPI trusts this workflow, so no token is stored anywhere.
+# Both also build the Windows installer (packaging/windows/README.md): a tag attaches it to that
+# tag's GitHub release; a run by hand keeps it as a workflow artifact.
 
 on:
   push:
@@ -75,3 +77,33 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  windows-installer:
+    needs: build  # the tag check
+    runs-on: windows-latest
+    permissions:
+      contents: write  # attach the installer to the release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Build the installer (unsigned)
+        shell: bash
+        run: |
+          briefcase() { uv tool run --python 3.12 --from briefcase==0.4.8 briefcase "$@" windows --no-input; }
+          briefcase create
+          briefcase build
+          briefcase package --adhoc-sign
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/antenna_studio/__init__.py)
+          mv "dist/Antenna Studio-$version.msi" "dist/antenna-studio-$version-windows.msi"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: dist/*.msi
+      - name: Attach it to the GitHub release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.msi --clobber

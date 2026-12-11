@@ -225,7 +225,13 @@ class JobRunner:
             daemon=False,  # AEDT itself starts child processes; a daemon may not
         )
         job.state = JobState.RUNNING
-        job._process.start()
+        try:
+            job._process.start()
+        except Exception as e:  # the worker process could not be created: fail the job, do not hang
+            job._process = None
+            log.error("job %d (%s) could not start its worker process: %s", job.id, job.label, e)
+            self._finish(job, Event(job.id, "failed", f"could not start the run's worker process: {e}"))
+            return
         log.info("job %d (%s) started in process %s", job.id, job.label, job._process.pid)
 
     def _apply(self, ev: Event) -> None:

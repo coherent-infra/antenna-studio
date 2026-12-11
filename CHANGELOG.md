@@ -11,6 +11,19 @@ versions follow [Semantic Versioning](https://semver.org/).
   reference and one page per antenna type (method and references, extra parameters, a worked
   example with a drawing, tuning and HFSS status), generated from the code by
   `scripts/gen_docs.py`. A test fails while a generated page is out of date.
+- Windows installer (`.msi`, built with Briefcase): the desktop app with its own Python, PyAEDT and
+  the AI packages, in the Start menu, for the current user or all users. The release workflow
+  attaches it to each GitHub release. It is not signed yet. The command line still installs with pip.
+- An app icon, shown in the window title bar and the taskbar.
+
+### Changed
+- The `gui` extra installs PySide6 Essentials (QtCore, QtGui and QtWidgets) instead of the full
+  PySide6, which is about half the size; the app uses nothing else.
+
+### Fixed
+- `antenna-studio doctor` reports the desktop app's Qt package when PySide6 Essentials is installed.
+- A run whose worker process cannot be started now fails with that reason instead of showing
+  "running" forever.
 
 ## [0.1.0] - 2026-12-11
 

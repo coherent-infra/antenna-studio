@@ -793,7 +793,10 @@ def doctor_cmd(config: ConfigOpt = None, as_json: JsonOpt = False) -> None:
             for d in disk_status(settings.projects.dir)
         ],
         "running_aedt_pids": running_aedt_pids(),
-        "optional": {"PySide6 (gui)": _pkg_version("PySide6"), "anthropic (ai)": _pkg_version("anthropic")},
+        "optional": {
+            "PySide6 (gui)": _pkg_version("PySide6-Essentials") or _pkg_version("PySide6"),
+            "anthropic (ai)": _pkg_version("anthropic"),
+        },
     }
     if as_json:
         typer.echo(json.dumps(report, indent=2))

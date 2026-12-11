@@ -114,10 +114,14 @@ antenna-studio doctor
 |---|---|
 | `aedt` | PyAEDT, to build and solve in HFSS (AEDT 2022 R2 or newer) |
 | `aedt-2022r1` | the older PyAEDT for AEDT 2022 R1; do not combine with `aedt` |
-| `gui` | the desktop app (PySide6) |
+| `gui` | the desktop app (PySide6 Essentials) |
 | `ai` | the AI design assistant (Anthropic, OpenAI and Google SDKs, keychain storage) |
 
-A Windows installer that needs no Python is planned for 1.0.
+**Windows installer.** To use only the desktop app, download `antenna-studio-<version>-windows.msi`
+from the [latest release](https://github.com/coherent-infra/antenna-studio/releases/latest) and run it: it brings its own Python, PyAEDT and AI packages and
+adds Antenna Studio to the Start menu. It is not signed yet, so SmartScreen asks first: choose
+**More info**, then **Run anyway**. The `antenna-studio` command line is not included; install it
+with pip as above. AEDT 2022 R1 needs the pip install.
 
 ## Quick start
 
