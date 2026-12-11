@@ -5,8 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QMainWindow,
     QPushButton,
@@ -23,14 +26,19 @@ from antenna_studio.gui.pages.project import ProjectPage
 from antenna_studio.gui.pages.runs import RunsPage
 from antenna_studio.gui.pages.settings import SettingsPage
 from antenna_studio.gui.updates import UpdateBanner, UpdateChecker
-from antenna_studio.gui.widgets import JobBridge, label
+from antenna_studio.gui.widgets import JobBridge, label, pointer_cursors
+
+PREFERRED_SIZE = (1360, 860)
+SMALL_SCREEN = (1280, 760)  # below this much free space the window opens maximised
 
 
 class MainWindow(QMainWindow):
     def __init__(self, config_file: Path | None = None) -> None:
         super().__init__()
         self.setWindowTitle("Antenna Studio")
-        self.resize(1280, 820)
+        self.resize(*PREFERRED_SIZE)
+        self.setMinimumSize(960, 600)
+        self._fade: QPropertyAnimation | None = None
         self.bridge = JobBridge(parent=self)
         self.design = DesignPage(self.bridge)
         self.project = ProjectPage(self.bridge)
@@ -83,6 +91,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         self.nav.button(0).setChecked(True)
         self.stack.currentChanged.connect(lambda i: self.nav.button(i).setChecked(True))
+        self.stack.currentChanged.connect(self._fade_in)
+        pointer_cursors(self)
         self.statusBar().showMessage(self._aedt_status())
         self.assistant.spec_ready.connect(self._open_spec)
         self.settings.update_found.connect(self.banner.show_release)
@@ -92,6 +102,54 @@ class MainWindow(QMainWindow):
 
         if load_settings(config_file).updates.check:
             self.checker.start()
+
+    # ------------------------------------------------------------------ placement
+    def show_fitted(self) -> None:
+        """Open inside the screen's free area (above the taskbar), centred, so the title bar and its
+        buttons are always reachable; on a small or highly scaled screen, open maximised."""
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:
+            self.show()
+            return
+        free = screen.availableGeometry()
+        if free.width() < SMALL_SCREEN[0] or free.height() < SMALL_SCREEN[1]:
+            self.showMaximized()
+            return
+        self.resize(min(PREFERRED_SIZE[0], int(free.width() * 0.92)), min(PREFERRED_SIZE[1], int(free.height() * 0.9)))
+        self.show()
+        self.fit_on_screen(free)
+        QTimer.singleShot(0, lambda: self.fit_on_screen(free))  # again once the title bar's size is known
+
+    def fit_on_screen(self, free: QRect) -> None:
+        """Centre the whole window, title bar included, in ``free``, and shrink it if it would not fit."""
+        frame = self.frameGeometry()
+        extra_w, extra_h = frame.width() - self.width(), frame.height() - self.height()  # borders, title bar
+        w = min(self.width(), free.width() - extra_w)
+        h = min(self.height(), free.height() - extra_h)
+        if (w, h) != (self.width(), self.height()):
+            self.resize(w, h)
+            frame = self.frameGeometry()
+        frame.moveCenter(free.center())
+        frame.moveTop(max(frame.top(), free.top()))
+        frame.moveLeft(max(frame.left(), free.left()))
+        self.move(frame.topLeft())
+
+    # ------------------------------------------------------------------ pages
+    def _fade_in(self, i: int) -> None:
+        """A short fade as a page opens."""
+        page = self.stack.widget(i)
+        if page is None:
+            return
+        effect = QGraphicsOpacityEffect(page)
+        page.setGraphicsEffect(effect)
+        anim = QPropertyAnimation(effect, b"opacity", self)
+        anim.setDuration(160)
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.finished.connect(lambda: page.setGraphicsEffect(None))  # type: ignore[arg-type]  # no lasting cost
+        anim.start()
+        self._fade = anim
 
     def _open_spec(self, text: str) -> None:
         """A specification from the assistant opens, unsaved, in the Custom page."""

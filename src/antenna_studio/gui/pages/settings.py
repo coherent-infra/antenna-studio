@@ -1,4 +1,4 @@
-"""Settings: the AEDT installation, where runs go, and the assistant's provider. Saved to config.toml."""
+"""Settings: the AEDT installation, where runs go, materials, updates and the assistant's provider (config.toml)."""
 
 from __future__ import annotations
 
@@ -39,15 +39,18 @@ class SettingsPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(28, 24, 28, 24)
         outer.setSpacing(14)
-        outer.addWidget(page_header("Settings", f"Saved to {config_file or paths.config_file()}"))
+        outer.addWidget(page_header("Settings", "HFSS, runs, materials, updates and the design assistant."))
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         inner = QWidget()
         inner.setObjectName("page")
-        inner.setMaximumWidth(860)  # a readable column, not the whole window
-        lay = QVBoxLayout(inner)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(14)
+        cols = QHBoxLayout(inner)
+        cols.setContentsMargins(0, 0, 4, 0)
+        cols.setSpacing(16)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        for col in (left, right):
+            col.setSpacing(16)
+            cols.addLayout(col, 1)
         scroll.setWidget(inner)
         outer.addWidget(scroll, 1)
 
@@ -59,7 +62,7 @@ class SettingsPage(QWidget):
         self.headless = QCheckBox("Run AEDT without its window (servers, clusters)")
         aedt.body.addWidget(field("Version to use", self.version))
         aedt.body.addWidget(self.headless)
-        lay.addWidget(aedt)
+        left.addWidget(aedt)
 
         proj = Card("Runs")
         self.projects = QLineEdit()
@@ -77,7 +80,7 @@ class SettingsPage(QWidget):
         proj.body.addWidget(field("Projects folder", pick))
         proj.body.addWidget(field("Refuse to start below this much free disk space", self.min_free))
         proj.body.addWidget(self.open_browser)
-        lay.addWidget(proj)
+        left.addWidget(proj)
 
         mats = Card("Materials")
         self.conductor = QComboBox()
@@ -101,7 +104,7 @@ class SettingsPage(QWidget):
                 "hint",
             )
         )
-        lay.addWidget(mats)
+        right.addWidget(mats)
 
         upd = Card("Updates")
         self.check_updates = QCheckBox("Check for a new version when the app starts")
@@ -110,13 +113,7 @@ class SettingsPage(QWidget):
         self.update_state = label("", "hint")
         upd.body.addWidget(self.check_updates)
         upd.body.addWidget(row(check_now, self.update_state))
-        upd.body.addWidget(
-            label(
-                "The check asks GitHub for the latest release. It sends nothing about you or your designs.",
-                "hint",
-            )
-        )
-        lay.addWidget(upd)
+        left.addWidget(upd)
 
         ai = Card("AI design assistant")
         self.provider = QComboBox()
@@ -131,8 +128,9 @@ class SettingsPage(QWidget):
         ai.body.addWidget(field("Model", self.model))
         ai.body.addWidget(field("Endpoint URL", self.base_url))
         ai.body.addWidget(row(set_key, self.key_state))
-        lay.addWidget(ai)
-        lay.addStretch(1)
+        right.addWidget(ai)
+        left.addStretch(1)
+        right.addStretch(1)
 
         self.saved = label("", "hint", wrap=False)
         save = QPushButton("Save")

@@ -36,7 +36,7 @@ def main() -> None:
 
     app = create_app()
     window = MainWindow()
-    window.show()
+    window.show_fitted()
     raise SystemExit(app.exec())
 
 

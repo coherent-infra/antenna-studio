@@ -5,6 +5,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Desktop app: a guided form on the Custom page, so a custom antenna can be described without
+  learning the JSON format: basics and materials, variables, shapes, cuts and joins, and ports.
+  **New** starts from the worked example or a blank specification; the JSON view edits the same
+  specification.
+
+### Changed
+- Desktop app: the window opens inside the screen's free area, centred, so its title bar is never
+  hidden under a taskbar; on a small or highly scaled screen it opens maximised.
+- Desktop app: a cleaner, more responsive look: a selected table row is highlighted as a whole,
+  with hover, rounded cards with a soft shadow, hover and press states, styled check boxes, hand
+  cursors on clickable controls, and a short fade between pages.
+- Desktop app: Settings is laid out in two columns and no longer shows where the file is saved
+  or how the update check works.
+- Desktop app: the Design page no longer shows an HFSS-verified badge; the
+  [HFSS verification](docs/verification.md) page and `antenna-studio list` still show it.
+
 ## [0.3.3] - 2026-12-11
 
 ### Changed

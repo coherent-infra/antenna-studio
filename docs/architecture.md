@@ -175,7 +175,8 @@ model's geometry without HFSS (`reporting.figures`), and runs builds and tunes t
 The look is the reports' palette and the bundled Poppins (`gui/theme.py`). Tests drive it with
 Qt's offscreen platform. The Tune project and Custom pages work the same way (`core.aedt_file` and
 `custom.build` read their inputs without HFSS), and every page runs its job through one shared
-`gui.run_panel.RunPanel`.
+`gui.run_panel.RunPanel`. The Custom page's guided form (`gui/spec_form.py`) edits the specification as a dict and
+writes it back as JSON, so the form and the JSON view always check the same text.
 
 `jobs/runner.py` runs any of these in a worker process (spawned, on every OS) and sends events
 back over a queue: `started`, each log message, then `finished` with the run's summary, `failed`

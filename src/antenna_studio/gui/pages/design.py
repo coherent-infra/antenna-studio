@@ -25,14 +25,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from antenna_studio import verification
 from antenna_studio.config.settings import load_settings
 from antenna_studio.core import registry
 from antenna_studio.core.antenna import AntennaDefinition, SubstrateUse
 from antenna_studio.core.errors import AntennaStudioError
 from antenna_studio.core.models import quantity_row
 from antenna_studio.gui.run_panel import RunPanel
-from antenna_studio.gui.widgets import Badge, Card, FitImage, JobBridge, field, fill, label, page_header, row, table
+from antenna_studio.gui.widgets import Card, FitImage, JobBridge, field, fill, label, page_header, row, table
 from antenna_studio.jobs import Job
 from antenna_studio.jobs.runner import run_build
 from antenna_studio.materials import substrates as catalogue
@@ -187,8 +186,6 @@ class DesignPage(QWidget):
         self.params_layout.setContentsMargins(0, 0, 0, 0)
         self.params_layout.setSpacing(10)
         form_card.body.addWidget(self.params_box)
-        self.verif = Badge()
-        form_card.body.addWidget(row(self.verif))
         self.error = label("", "error")
         form_card.body.addWidget(self.error)
         form_card.body.addStretch(1)
@@ -313,12 +310,6 @@ class DesignPage(QWidget):
 
             notes.append(f"conductors are {metal_label(req.materials.conductor)} (Settings).")
         self.notes.setText("\n".join(f"Note: {n}" for n in notes))
-        check = verification.lookup(d.variant(req)) if d.can_build else None
-        if check is None:
-            self.verif.set("No HFSS model yet", "neutral")
-        else:
-            self.verif.set("HFSS-verified" if check.status == "verified" else "Unverified in HFSS", check.status)
-            self.verif.setToolTip(check.detail)
         if d.can_build:
             try:
                 model = d.model(req)

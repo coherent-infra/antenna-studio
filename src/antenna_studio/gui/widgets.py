@@ -5,15 +5,23 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QModelIndex, QObject, QPersistentModelIndex, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QAbstractItemView,
+    QButtonGroup,
+    QComboBox,
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QPushButton,
     QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -30,6 +38,11 @@ class Card(QFrame):
     def __init__(self, title: str = "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        shadow = QGraphicsDropShadowEffect(self)  # a soft lift off the page
+        shadow.setBlurRadius(28)
+        shadow.setOffset(0, 4)
+        shadow.setColor(QColor(16, 24, 40, 20))
+        self.setGraphicsEffect(shadow)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(18, 16, 18, 16)
         outer.setSpacing(10)
@@ -126,8 +139,64 @@ def row(*widgets: QWidget, stretch_last: bool = False) -> QWidget:
     return box
 
 
+class RowDelegate(QStyledItemDelegate):
+    """Paints a whole row as one: a soft accent fill with an accent bar on the left when selected, a light
+    fill under the mouse, and a thin rule below; the cell's own text and check box are drawn on top."""
+
+    def paint(
+        self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
+    ) -> None:
+        view = self.parent()
+        r: QRect = option.rect
+        state = option.state
+        selected = bool(state & QStyle.StateFlag.State_Selected)
+        hovered = isinstance(view, Table) and view.hover_row == index.row()
+        painter.save()
+        if selected:
+            painter.fillRect(r, QColor(theme.ACCENT_SOFT))
+            if index.column() == 0:
+                painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), QColor(theme.ACCENT))
+        elif hovered:
+            painter.fillRect(r, QColor(theme.HOVER))
+        painter.setPen(QColor(theme.LINE))
+        painter.drawLine(r.bottomLeft(), r.bottomRight())
+        painter.restore()
+        opt = QStyleOptionViewItem(option)
+        opt.state = state & ~(
+            QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_MouseOver
+        )
+        if selected:
+            f = opt.font
+            f.setWeight(f.Weight.DemiBold)
+            opt.font = f
+        super().paint(painter, opt, index)
+
+
+class Table(QTableWidget):
+    """A table whose rows highlight as a whole, under the mouse and when selected."""
+
+    def __init__(self, rows: int, cols: int, parent: QWidget | None = None) -> None:
+        super().__init__(rows, cols, parent)
+        self.hover_row = -1
+        self.setMouseTracking(True)
+        self.setItemDelegate(RowDelegate(self))
+        self.verticalHeader().setDefaultSectionSize(40)
+
+    def mouseMoveEvent(self, event: Any) -> None:  # noqa: N802 (Qt's name)
+        row = self.rowAt(int(event.position().y()))
+        if row != self.hover_row:
+            self.hover_row = row
+            self.viewport().update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event: Any) -> None:  # noqa: N802 (Qt's name)
+        self.hover_row = -1
+        self.viewport().update()
+        super().leaveEvent(event)
+
+
 def table(header: Sequence[str], align_right: Sequence[int] = ()) -> QTableWidget:
-    t = QTableWidget(0, len(header))
+    t = Table(0, len(header))
     t.setHorizontalHeaderLabels(list(header))
     t.verticalHeader().setVisible(False)
     t.setShowGrid(False)
@@ -153,11 +222,50 @@ def fill(t: QTableWidget, rows: Sequence[Sequence[Any]]) -> None:
             align = Qt.AlignmentFlag.AlignRight if j in right else Qt.AlignmentFlag.AlignLeft
             item.setTextAlignment(align | Qt.AlignmentFlag.AlignVCenter)
             t.setItem(i, j, item)
-    t.resizeRowsToContents()
+    for i in range(t.rowCount()):
+        t.setRowHeight(i, max(40, t.sizeHintForRow(i)))
     if t.property("fit_rows"):  # a short list: exactly as tall as its rows
         head = max(t.horizontalHeader().height(), t.horizontalHeader().sizeHint().height())  # before it is shown
         h = head + sum(t.rowHeight(i) for i in range(t.rowCount())) + 6
         t.setFixedHeight(max(h, head + 36))
+
+
+class Segments(QFrame):
+    """A segmented control: a row of options, one chosen, drawn as a pill; ``changed`` sends its index."""
+
+    changed = Signal(int)
+
+    def __init__(self, names: Sequence[str], parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("segments")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(3, 3, 3, 3)
+        lay.setSpacing(2)
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        for i, name in enumerate(names):
+            b = QPushButton(name)
+            b.setObjectName("segment")
+            b.setCheckable(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.group.addButton(b, i)
+            lay.addWidget(b)
+        self.group.button(0).setChecked(True)
+        self.group.idClicked.connect(self.changed.emit)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+
+    def index(self) -> int:
+        return self.group.checkedId()
+
+    def set_index(self, i: int) -> None:
+        self.group.button(i).setChecked(True)
+        self.changed.emit(i)
+
+
+def pointer_cursors(root: QWidget) -> None:
+    """A hand cursor over everything clickable under ``root``, so the app feels responsive."""
+    for w in root.findChildren(QAbstractButton) + root.findChildren(QComboBox):
+        w.setCursor(Qt.CursorShape.PointingHandCursor)
 
 
 class JobBridge(QObject):
@@ -198,4 +306,20 @@ class JobBridge(QObject):
         self.runner.shutdown()
 
 
-__all__ = ["Badge", "Card", "Event", "FitImage", "JobBridge", "field", "fill", "label", "page_header", "row", "table"]
+__all__ = [
+    "Badge",
+    "Card",
+    "Event",
+    "FitImage",
+    "JobBridge",
+    "RowDelegate",
+    "Segments",
+    "Table",
+    "field",
+    "fill",
+    "label",
+    "page_header",
+    "pointer_cursors",
+    "row",
+    "table",
+]

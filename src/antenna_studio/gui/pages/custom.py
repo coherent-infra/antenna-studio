@@ -1,6 +1,7 @@
-"""Custom: write or open a JSON antenna specification, check it as you type, preview it, and run it.
+"""Custom: describe any antenna in a guided form (or as JSON), check it as you type, preview it, and run it.
 
-The check is the same as ``antenna-studio spec check`` (format: docs/custom.md).
+The form and the JSON view edit the same specification; the JSON text is what is checked, saved and
+run. The check is the same as ``antenna-studio spec check`` (format: docs/custom.md).
 """
 
 from __future__ import annotations
@@ -17,15 +18,18 @@ from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from antenna_studio.config.settings import load_settings
 from antenna_studio.gui.run_panel import RunPanel
-from antenna_studio.gui.widgets import Badge, Card, FitImage, JobBridge, fill, label, page_header, row, table
+from antenna_studio.gui.spec_form import BLANK, SpecForm, dump_spec
+from antenna_studio.gui.widgets import Badge, Card, FitImage, JobBridge, Segments, fill, label, page_header, row, table
 from antenna_studio.jobs.runner import run_spec
 
 
@@ -53,7 +57,7 @@ class CustomPage(QWidget):
         outer.addWidget(
             page_header(
                 "Custom",
-                "Describe any antenna as a JSON specification; it is checked as you type (format: docs/custom.md).",
+                "Describe your own antenna: its variables, shapes and ports. It is checked and drawn as you go.",
             )
         )
         cols = QHBoxLayout()
@@ -62,16 +66,36 @@ class CustomPage(QWidget):
 
         edit_card = Card("Specification")
         new = QPushButton("New")
+        templates = QMenu(new)
+        templates.addAction("Inset-fed patch (worked example)", self.new)
+        templates.addAction("Blank", self.new_blank)
+        new.setMenu(templates)
         open_btn = QPushButton("Open")
         self.save_btn = QPushButton("Save")
         save_as = QPushButton("Save as")
-        new.clicked.connect(self.new)
         open_btn.clicked.connect(self.open)
         self.save_btn.clicked.connect(lambda: self.save())
         save_as.clicked.connect(lambda: self.save(ask=True))
-        edit_card.body.addWidget(row(new, open_btn, self.save_btn, save_as))
+        self.view = Segments(["Guided", "JSON"])
+        self.view.changed.connect(self._view_changed)
+        tools = QHBoxLayout()
+        tools.setSpacing(8)
+        for b in (new, open_btn, self.save_btn, save_as):
+            tools.addWidget(b)
+        tools.addStretch(1)
+        tools.addWidget(self.view)
+        edit_card.body.addLayout(tools)
         self.file = label("Unsaved", "hint", wrap=False)
         edit_card.body.addWidget(self.file)
+        self.form = SpecForm()
+        self.form.changed.connect(self._form_edited)
+        self.form_error = label("", "error")
+        self.form_error.hide()
+        form_page = QWidget()
+        fl = QVBoxLayout(form_page)
+        fl.setContentsMargins(0, 0, 0, 0)
+        fl.addWidget(self.form_error)
+        fl.addWidget(self.form, 1)
         self.editor = QPlainTextEdit()
         self.editor.setObjectName("console")
         mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
@@ -80,7 +104,10 @@ class CustomPage(QWidget):
         self.editor.setTabStopDistance(24)
         self.editor.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)  # JSON reads best unwrapped
         self.editor.textChanged.connect(self._edited)
-        edit_card.body.addWidget(self.editor, 1)
+        self.views = QStackedWidget()
+        self.views.addWidget(form_page)
+        self.views.addWidget(self.editor)
+        edit_card.body.addWidget(self.views, 1)
         self.state = Badge()
         edit_card.body.addWidget(row(self.state))
         self.problems = label("", "error")
@@ -93,11 +120,11 @@ class CustomPage(QWidget):
             b.clicked.connect(lambda _=False, m=mode: self.start(m))
             b.setMinimumWidth(92)
         edit_card.body.addWidget(row(self.build_btn, self.solve_btn, self.tune_btn))
-        cols.addWidget(edit_card, 5)
+        cols.addWidget(edit_card, 6)
 
         right = QVBoxLayout()
         right.setSpacing(16)
-        cols.addLayout(right, 6)
+        cols.addLayout(right, 5)
         preview = Card("Preview")
         self.figure = FitImage()
         preview.body.addWidget(self.figure, 1)
@@ -118,6 +145,39 @@ class CustomPage(QWidget):
         self.editor.setPlainText(text)
         self.editor.blockSignals(False)
         self.check()
+        self._load_form()
+
+    # ------------------------------------------------------------------ guided form and JSON view
+    @property
+    def guided(self) -> bool:
+        return self.view.index() == 0
+
+    def _view_changed(self, i: int) -> None:
+        if i == 0:
+            self._load_form()
+        self.views.setCurrentIndex(i)
+
+    def _load_form(self) -> None:
+        """Show the JSON text in the form (when the form is the view in use)."""
+        if not self.guided:
+            return
+        try:
+            data = json.loads(self.editor.toPlainText())
+        except json.JSONDecodeError as e:
+            self.form_error.setText(
+                f"The JSON has a syntax error (line {e.lineno}), so the form cannot show it. Fix it in the JSON view."
+            )
+            self.form_error.show()
+            self.form.setEnabled(False)
+            return
+        self.form_error.setText("")
+        self.form_error.hide()
+        self.form.setEnabled(True)
+        self.form.set_spec(data if isinstance(data, dict) else {})
+
+    def _form_edited(self) -> None:
+        """The form changed the specification: write it as JSON, which is checked as usual."""
+        self.editor.setPlainText(dump_spec(self.form.spec()))
 
     def _edited(self) -> None:
         self.dirty = True
@@ -132,6 +192,12 @@ class CustomPage(QWidget):
         self.path = None
         self.dirty = True
         self._set_text(example_text())
+        self._show_file()
+
+    def new_blank(self) -> None:
+        self.path = None
+        self.dirty = True
+        self._set_text(dump_spec(BLANK))
         self._show_file()
 
     def open_text(self, text: str) -> None:

@@ -13,8 +13,8 @@ line: each gets its own folder, log, results and report.
 ![Design page after a tune: targets met in 3 solves](images/app-design.png)
 
 Choose an antenna, its design frequency, the board and any extra parameters. The starting
-dimensions and a drawing of the geometry update as you type; the badge under the inputs says
-whether that antenna has been [confirmed in HFSS](verification.md).
+dimensions and a drawing of the geometry update as you type. Which antennas have been confirmed
+in HFSS is listed on the [HFSS verification](verification.md) page.
 
 - **Build** draws the model in HFSS. **Solve** draws and solves it once. **Tune** solves and
   adjusts it until it meets its targets.
@@ -32,12 +32,18 @@ Antenna Studio tunes a copy: the original file is never changed.
 
 ## Custom
 
-![Custom page: a specification checked and previewed as you type](images/app-custom.png)
+![Custom page: the guided form, with the shapes of an inset-fed patch](images/app-custom.png)
 
-Edit a [custom antenna specification](custom.md). It is checked and drawn as you type, and the
-table lists the variables that will be tuned, with their roles and ranges. **New**, **Open**,
-**Save** and **Save as** work on JSON files; **Build**, **Solve** and **Tune** run the
-specification in HFSS.
+Describe your own antenna in a guided form, without writing JSON: **Basics** (name, frequency,
+targets, board materials), **Variables** (every dimension, which ones to tune and their ranges),
+**Shapes** (boxes, cylinders, rectangles, circles and outlines, each with its own fields),
+**Cuts and joins**, and **Ports**. **New** starts from the worked example or a blank
+specification. The **JSON** view shows the same [specification](custom.md) as text, for those who
+prefer to write it; both views edit the same file.
+
+It is checked and drawn as you go, and the table lists the variables that will be tuned, with
+their roles and ranges. **Open**, **Save** and **Save as** work on JSON files; **Build**, **Solve**
+and **Tune** run the specification in HFSS.
 
 ## Assistant
 
@@ -62,5 +68,5 @@ The AEDT installations found and the one to use, whether to run AEDT without its
 projects folder, whether to open the report when a run ends, the materials (the conductors' metal
 and whether the board is dispersive, see [Materials](materials.md)), whether to check for a new
 version at start (with **Check now**, see [Download](download.md)), and the assistant's provider
-and API key. They are saved to the same `config.toml` the command line reads (see
-[Configuration](configuration.md)).
+and API key, in two columns. They are saved to the same `config.toml` the command line reads
+(see [Configuration](configuration.md)).

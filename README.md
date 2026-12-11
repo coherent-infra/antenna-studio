@@ -76,7 +76,7 @@ clusters, and as a Python library.
 | Wideband | Band-notched UWB (BSFA) · Antipodal Vivaldi · Log-periodic dipole array |
 | Aperture and slot | Microstrip-fed slot · Pyramidal horn |
 | Travelling wave | Axial-mode helix |
-| **Custom** | Any geometry described as a JSON specification, written by hand or with the AI design assistant |
+| **Custom** | Any geometry, described in a guided form, as a JSON specification, or with the AI design assistant |
 
 `antenna-studio list` shows each type, its extra parameters and whether it is HFSS-verified.
 
@@ -136,14 +136,14 @@ antenna-studio gui
 |---|---|
 | **Design** | Choose an antenna, its frequency, board and parameters; the starting dimensions and a drawing update as you type. Build, Solve and Tune run in the background with a live log and can be cancelled. |
 | **Tune project** | Open your own `.aedt` file, tick the variables to tune, and tune a copy. |
-| **Custom** | Edit a JSON specification, checked and previewed as you type. |
+| **Custom** | Describe your own antenna in a guided form (or as JSON), checked and previewed as you go. |
 | **Assistant** | Talk through a design with an AI model; the checked specification opens in Custom. |
 | **Runs** | Every run folder, with its result and report. |
 | **Settings** | AEDT installation, projects folder, the assistant's provider. |
 
 <table>
   <tr>
-    <td width="50%"><img src="https://raw.githubusercontent.com/coherent-infra/antenna-studio/main/docs/images/app-custom.png" alt="Custom page: a JSON specification with a live check and preview"></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/coherent-infra/antenna-studio/main/docs/images/app-custom.png" alt="Custom page: a guided form for your own antenna, with a live check and preview"></td>
     <td width="50%"><img src="https://raw.githubusercontent.com/coherent-infra/antenna-studio/main/docs/images/app-assistant.png" alt="Assistant page: a conversation that ends in a checked specification"></td>
   </tr>
   <tr>

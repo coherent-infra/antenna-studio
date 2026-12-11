@@ -410,3 +410,97 @@ def test_settings_check_now(window: Any, monkeypatch: pytest.MonkeyPatch) -> Non
     page._check_now()
     assert "99.0 is available" in page.update_state.text() and not window.banner.isHidden()
     assert page.check_updates.isChecked() is False  # the tests' environment turns the start check off
+
+
+# ------------------------------------------------------------------ look and placement
+def test_settings_show_no_internal_details(window: Any, settings_file: Path) -> None:
+    from PySide6.QtWidgets import QLabel
+
+    texts = " ".join(lbl.text() for lbl in window.settings.findChildren(QLabel))
+    assert str(settings_file) not in texts and "config.toml" not in texts  # where settings live is not shown
+    assert "sends nothing" not in texts  # nor how the update check works
+
+
+def test_tables_highlight_whole_rows(window: Any) -> None:
+    from antenna_studio.gui.widgets import RowDelegate, Table, fill, table
+
+    t = table(["A", "B"])
+    assert isinstance(t, Table) and isinstance(t.itemDelegate(), RowDelegate)
+    fill(t, [["1", "2"], ["3", "4"]])
+    t.selectRow(1)
+    assert [i.row() for i in t.selectionModel().selectedRows()] == [1]
+    assert t.rowHeight(0) >= 40  # roomy rows
+
+
+def test_window_fits_inside_the_free_screen_area(window: Any) -> None:
+    from PySide6.QtCore import QRect
+
+    window.resize(1360, 860)
+    free = QRect(0, 40, 1280, 680)  # a small, scaled screen with a taskbar at the top
+    window.fit_on_screen(free)
+    frame = window.frameGeometry()
+    assert frame.top() >= free.top() and frame.left() >= free.left()
+    assert frame.height() <= free.height() and frame.width() <= free.width()
+
+
+# ------------------------------------------------------------------ the guided custom form
+def test_guided_form_edits_the_specification(window: Any) -> None:
+    page = window.custom
+    form = page.form
+    assert page.guided and page.valid  # the form is the default view, showing the worked example
+    assert form.name.text() == "2.45 GHz inset-fed patch" and form.vars.rowCount() == 9
+    assert form.shape_list.count() == 4 and len(form.data["ports"]) == 1
+    form.vars.item(2, 1).setText("30")  # the patch length's start, through the form
+    data = json.loads(page.editor.toPlainText())
+    assert data["variables"]["pl"]["value"] == 30 and data["variables"]["pl"]["tune"] is True
+    page.check()
+    assert page.valid
+    form.vars.item(2, 3).setText("31")  # min above the value: the same check catches it
+    page.check()
+    assert not page.valid and "min < value < max" in page.problems.text()
+
+
+def test_guided_form_builds_an_antenna_from_blank(window: Any) -> None:
+    page = window.custom
+    page.new_blank()
+    form = page.form
+    assert form.shape_list.count() == 0 and not page.valid
+    form._add_shape("box")
+    form._add_shape("rectangle")
+    form._add_shape("polyline")
+    form.shape_list.setCurrentRow(1)
+    editor = form._shape_box
+    editor.metal.setChecked(True)  # the rectangle is a metal sheet
+    editor.name.setText("Ground")
+    editor._rename()
+    form._new_port()
+    form._add_operation("subtract")
+    data = json.loads(page.editor.toPlainText())
+    assert [o["type"] for o in data["objects"]] == ["box", "rectangle", "polyline"]
+    assert data["objects"][1]["name"] == "Ground" and data["pec"] == ["Ground"]
+    assert data["ports"][0]["type"] == "lumped" and data["operations"][0]["op"] == "subtract"
+
+
+def test_json_view_and_form_stay_in_step(window: Any) -> None:
+    page = window.custom
+    page.view.set_index(1)  # JSON
+    text = page.editor.toPlainText().replace("2.45 GHz inset-fed patch", "Edited in JSON")
+    page.editor.setPlainText(text)
+    page.view.set_index(0)  # back to the form: it shows the JSON as edited
+    assert page.form.name.text() == "Edited in JSON" and page.form.isEnabled()
+    page.view.set_index(1)
+    page.editor.setPlainText("{ broken")
+    page.view.set_index(0)
+    assert not page.form.isEnabled() and "syntax error" in page.form_error.text()
+
+
+def test_spec_json_is_written_one_item_per_line() -> None:
+    from antenna_studio.custom.build import load
+    from antenna_studio.gui.pages.custom import example_text
+    from antenna_studio.gui.spec_form import dump_spec, parse_value
+
+    data = json.loads(example_text())
+    text = dump_spec(data)
+    assert json.loads(text) == data and load(json.loads(text)).spec.name == data["name"]
+    assert '    "pl": {' in text and text.count("\n") < 40
+    assert parse_value("2") == 2 and parse_value("2.5") == 2.5 and parse_value(" pw/2 ") == "pw/2"
